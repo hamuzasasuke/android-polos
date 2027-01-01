@@ -12,7 +12,7 @@ nyala() { # catatan, argumen tambahan
   T=$(date +%s); for i in $(seq 160); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done
   echo "$1: Android $("$A" shell getprop ro.build.version.release 2>/dev/null) menyala=$("$A" shell getprop sys.boot_completed 2>/dev/null) dalam $(( $(date +%s) - T )) detik"; sleep 30
 }
-mati() { "$A" emu kill; for i in $(seq 40); do kill -0 $E 2>/dev/null || break; sleep 1; done; sleep 3; }
+mati() { "$A" shell sync; "$A" emu kill; for i in $(seq 40); do kill -0 $E 2>/dev/null || break; sleep 1; done; sleep 3; }
 lihat() { echo "  berkas: $("$A" shell cat /sdcard/Download/tanda.txt) | setelan: $("$A" shell settings get system screen_off_timeout) | aplikasi: $("$A" shell pm list packages id.uji.polos) | data aplikasi: $("$A" shell run-as id.uji.polos cat files/skor 2>&1) | pasang pertama: $("$A" shell dumpsys package id.uji.polos | grep -m1 firstInstallTime)"; }
 sed -e 's/@CORE@/4/; s/@RAM@/6144/; s/arm64-v8a/x86_64/; s/=arm64/=x86_64/; s/32G/8G/' perangkat.ini > "$D/config.ini"
 # APK uji kecil yang debuggable, supaya data privat aplikasi bisa diperiksa
