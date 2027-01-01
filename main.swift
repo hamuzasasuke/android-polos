@@ -240,12 +240,30 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   // ---------- menjalankan Android
+  /// Menyamakan perbandingan layar Android dengan ruang jendela di layar Mac, supaya jendela yang diperbesar tidak menyisakan celah.
+  /// Mengembalikan true bila ukurannya berubah, sehingga Android harus menyala dari awal (data tetap ada).
+  func sesuaikanLayar() -> Bool {
+    let ini = avd + "/polos.avd/config.ini"
+    guard let layar = NSScreen.main ?? NSScreen.screens.first, var isi = try? String(contentsOfFile: ini, encoding: .utf8) else { return false }
+    let judul = NSWindow.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 800, height: 500), styleMask: [.titled, .closable, .miniaturizable, .resizable]).height - 500
+    let ruang = layar.visibleFrame, rasio = min(2.4, max(1.2, ruang.width / (ruang.height - judul)))
+    let tinggi = 1200, lebar = Int((CGFloat(tinggi) * rasio / 2).rounded()) * 2
+    func nilai(_ k: String) -> String? { isi.split(separator: "\n").first { $0.hasPrefix(k + "=") }.map { String($0.dropFirst(k.count + 1)) } }
+    guard let l = nilai("hw.lcd.width").flatMap({ Int($0) }), let t = nilai("hw.lcd.height").flatMap({ Int($0) }), t > 0 else { return false }
+    if abs(CGFloat(l) / CGFloat(t) / rasio - 1) < 0.006 { return false }
+    for (k, v) in [("hw.lcd.width", "\(lebar)"), ("hw.lcd.height", "\(tinggi)"), ("skin.name", "\(lebar)x\(tinggi)")] {
+      if let lama = nilai(k) { isi = isi.replacingOccurrences(of: "\(k)=\(lama)", with: "\(k)=\(v)") }
+    }
+    catat("LAYAR \(lebar)x\(tinggi) untuk ruang \(Int(ruang.width))x\(Int(ruang.height - judul))")
+    return (try? isi.write(toFile: ini, atomically: true, encoding: .utf8)) != nil
+  }
   func bukaAndroid() {
     if let a = prosesAndroid() {   // sudah terbuka dari sesi sebelumnya
       a.activate(options: [.activateIgnoringOtherApps]); pantau(a); return
     }
     let t = Process(); t.executableURL = URL(fileURLWithPath: sdk + "/emulator/emulator")
     t.arguments = ["-avd", "polos", "-gpu", "host", "-no-metrics"] + (uji != nil ? (env["ANDROIDPOLOS_ARG"] ?? "").split(separator: " ").map(String.init) : [])
+    if sesuaikanLayar() { t.arguments?.append("-no-snapshot-load") }
     t.currentDirectoryURL = URL(fileURLWithPath: rumah)
     var e = env
     e["ANDROID_HOME"] = sdk; e["ANDROID_SDK_ROOT"] = sdk; e["ANDROID_AVD_HOME"] = avd

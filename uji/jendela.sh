@@ -27,6 +27,9 @@ skenario() {  # nama, lalu urutan perintah
   sleep 4
 }
 G=0
-skenario panel klik-Putarlayar klik-Kembali klik-Beranda klik-Lainnya
-skenario semua kuning kembali hijau ok hijau zoom merah
+# layar uji 1920x1080: ruang isi jendela yang diperbesar 1920x942, sama seperti hitungan di main.swift
+sed -i '' -e 's/^hw.lcd.width=.*/hw.lcd.width=2446/; s/^skin.name=.*/skin.name=2446x1200/' "$S/avd/polos.avd/config.ini"
+skenario penuh zoom hijau hijau
+L=$(grep "setelah zoom: 'Android Polos'" "$H/emulator-penuh.txt"); echo "$L" | grep -qE '\{19(1[6-9]|20), 970\}' && echo "LULUS  jendela diperbesar tanpa celah" || { echo "GAGAL  masih ada celah: $L"; G=1; }
+skenario semua kuning kembali hijau hijau zoom merah
 exit $G

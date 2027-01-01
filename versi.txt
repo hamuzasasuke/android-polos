@@ -1,4 +1,4 @@
-0.5
-5
-Tombol Kembali, Beranda, suara, dan lainnya kini ada di baris judul jendela
-Panel yang menggantung di luar jendela dihilangkan
+0.6
+6
+Jendela yang diperbesar kini mengisi layar Mac tanpa celah di samping
+Resolusi Android mengikuti ukuran layar Mac

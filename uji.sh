@@ -21,6 +21,8 @@ for i in $(seq 180); do grep -qE "$TUNGGU" "$U/catatan.txt" 2>/dev/null && break
 screencapture -x "$U/2-diperbarui.png"; cat "$U/catatan.txt"
 lulus "Android terpasang lengkap" '[ -f "$HOME/AndroidPolos/.terpasang-1" ]'
 lulus "Get Update mengganti 0.0 menjadi $KINI" '[ "$(ver)" = "$KINI" ]'
+grep -E '^(hw.lcd|skin.name)' "$HOME/AndroidPolos/avd/polos.avd/config.ini"
+lulus "resolusi mengikuti layar Mac" 'grep -q "^LAYAR" "$U/catatan.txt" && ! grep -q "^hw.lcd.width=1920$" "$HOME/AndroidPolos/avd/polos.avd/config.ini"'
 lulus "tanda tangan aplikasi baru sah" 'codesign --verify --deep --strict "$P"'
 echo '--- log Android'; head -60 "$HOME/AndroidPolos/log.txt"
 pkill -f AndroidPolos/sdk/emulator; sleep 3; pkill -x AndroidPolos; sleep 3; : > "$U/catatan.txt"
