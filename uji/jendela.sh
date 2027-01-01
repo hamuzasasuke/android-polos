@@ -29,9 +29,7 @@ skenario() {  # nama, lalu urutan perintah
 G=0
 # layar uji 1920x1080: ruang isi jendela yang diperbesar 1920x942, sama seperti hitungan di main.swift
 sed -i '' -e 's/^hw.lcd.width=.*/hw.lcd.width=2446/; s/^skin.name=.*/skin.name=2446x1200/' "$S/avd/polos.avd/config.ini"
-skenario program klik-Putarlayar klik-Putarlayar klik-Lainnya
-skenario antre mouse-Putarlayar mouse-Putarlayar mouse-Lainnya
-skenario asli asli-Putarlayar asli-Putarlayar asli-Lainnya
-skenario besar zoom asli-Putarlayar asli-Lainnya
-skenario besarprog zoom klik-Putarlayar klik-Lainnya
+skenario penuhklik hijau klik-Putarlayar klik-Lainnya
+skenario penuhmouse hijau tepi asli-Putarlayar tepi asli-Lainnya
+skenario setelahpenuh hijau hijau asli-Putarlayar asli-Lainnya
 exit $G

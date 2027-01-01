@@ -53,8 +53,8 @@ __attribute__((constructor)) static void mulai(void) {
         for (NSTitlebarAccessoryViewController *c in w.titlebarAccessoryViewControllers)
           for (NSButton *b in c.view.subviews) {
             if (![[b.toolTip stringByReplacingOccurrencesOfString:@" " withString:@""] isEqual:n]) continue;
-            NSPoint o = [b convertPoint:NSMakePoint(NSMidX(b.bounds), NSMidY(b.bounds)) toView:nil], l = [w convertPointToScreen:o];
-            NSView *kena = [w.contentView.superview hitTest:[w.contentView.superview convertPoint:o fromView:nil]];
+            NSPoint o = [b convertPoint:NSMakePoint(NSMidX(b.bounds), NSMidY(b.bounds)) toView:nil], l = [b.window convertPointToScreen:o];
+            NSView *kena = [b.window.contentView.superview hitTest:[b.window.contentView.superview convertPoint:o fromView:nil]];
             fprintf(stderr, "UJI %s di %s kena=%s\n", s.UTF8String, NSStringFromPoint(l).UTF8String, kena.className.UTF8String);
             CGPoint g = CGPointMake(l.x, NSMaxY(NSScreen.screens.firstObject.frame) - l.y);
             for (int i = 0; i < 3; i++)
@@ -64,11 +64,19 @@ __attribute__((constructor)) static void mulai(void) {
                   CGEventPost(kCGHIDEventTap, e); CFRelease(e);
                 } else if (i) {
                   NSEvent *e = [NSEvent mouseEventWithType:i == 1 ? NSEventTypeLeftMouseDown : NSEventTypeLeftMouseUp location:o modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
-                                              windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+                                              windowNumber:b.window.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
                   [NSApp postEvent:e atStart:NO];
                 }
               });
           }
+      }
+      if ([s isEqual:@"tepi"]) {  // kursor ke tepi atas, supaya baris judul muncul saat layar penuh
+        CGFloat x = NSMidX(w.screen.frame);
+        for (int i = 0; i < 20; i++)
+          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(i * 0.05 * NSEC_PER_SEC)), dispatch_get_global_queue(0, 0), ^{
+            CGEventRef e = CGEventCreateMouseEvent(NULL, kCGEventMouseMoved, CGPointMake(x + i, i < 10 ? 10 - i : 0), kCGMouseButtonLeft);
+            CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+          });
       }
       if ([s isEqual:@"zoom"]) [w zoom:nil];
       if ([s isEqual:@"besar"]) [w setFrame:NSMakeRect(60, 100, 1440, 928) display:YES];
