@@ -1,0 +1,73 @@
+name: Rilis
+on:
+  push:
+    branches: [main]
+    paths: ['versi.txt']
+  public:            # begitu repo dijadikan publik, rilis yang ada diuji lalu diumumkan
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: rilis
+jobs:
+  rakit:
+    if: github.event_name != 'public'
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Versi yang sudah diumumkan tidak boleh ditimpa
+        run: |
+          [ -f versi.json ] || exit 0
+          LAMA=$(python3 -c "import json;print(json.load(open('versi.json'))['kode'])"); BARU=$(sed -n 2p versi.txt)
+          if [ "$LAMA" -ge "$BARU" ]; then echo "Naikkan versi dan kode di versi.txt"; exit 1; fi
+      - run: bash rakit.sh
+      - name: Terbitkan rilis
+        env: {GH_TOKEN: '${{ github.token }}'}
+        run: |
+          V=$(sed -n 1p versi.txt)
+          tail -n +3 versi.txt | sed 's/^/- /' > /tmp/catatan.md
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --target ${{ github.sha }} --title "Android Polos $V" --notes-file /tmp/catatan.md
+          gh release upload "v$V" keluar/* --clobber
+      - name: Uji pemasangan (repo privat)
+        if: github.event.repository.private
+        env: {MANIFES: keluar/versi.json, PALSU: '1', RINGAN: '1'}
+        run: |
+          set -o pipefail
+          bash uji.sh 2>&1 | tee uji.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil
+          path: |
+            hasil-uji
+            uji.txt
+            keluar
+  umumkan:
+    needs: rakit
+    if: always() && needs.rakit.result != 'failure' && needs.rakit.result != 'cancelled' && !github.event.repository.private
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with: {ref: main}
+      - name: Uji Get Update dari rilis yang sebenarnya
+        env: {MANIFES: /tmp/versi.json, PALSU: '1'}
+        run: |
+          set -o pipefail
+          V=$(sed -n 1p versi.txt)
+          curl -fsSL --retry 5 --retry-all-errors -o /tmp/versi.json "https://github.com/${{ github.repository }}/releases/download/v$V/versi.json"
+          bash uji.sh 2>&1 | tee uji.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hasil-update
+          path: |
+            hasil-uji
+            uji.txt
+      - name: Umumkan
+        run: |
+          cp /tmp/versi.json versi.json
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add versi.json
+          git diff --cached --quiet || { git commit -qm "Umumkan versi $(sed -n 1p versi.txt)"; git push -q; }
