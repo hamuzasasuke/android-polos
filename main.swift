@@ -8,7 +8,9 @@ let fm = FileManager.default
 let rumah = NSHomeDirectory()
 let root = rumah + "/AndroidPolos", sdk = root + "/sdk", avd = root + "/avd", tmp = root + "/unduhan"
 let situs = "https://dl.google.com/android/repository/"
-let citra = "system-images/android-36/google_apis_playstore"
+// Generasi Android yang dipasang. Saat Google merilis generasi baru, ubah bagian ini, paket sistem di bawah, perangkat.ini, dan ikon.
+let generasi = "Android 17", api = "37.2"
+let citra = "system-images/android-\(api)/google_apis_playstore"
 let repo = "https://github.com/hamuzasasuke/android-polos/releases/"
 let manifes = (uji != nil ? env["ANDROIDPOLOS_MANIFES"] : nil)
   ?? "https://raw.githubusercontent.com/hamuzasasuke/android-polos/main/versi.json"
@@ -25,7 +27,7 @@ let paket = [
         tujuan: sdk, penanda: sdk + "/platform-tools/adb", nama: "alat bantu"),
   Paket(alamat: "emulator-darwin_aarch64-16970787.zip", sha1: "3ec739595d44092e835f006d806dd380bc8d6dd7", ukuran: 420_629_851,
         tujuan: sdk, penanda: sdk + "/emulator/emulator", nama: "mesin Android"),
-  Paket(alamat: "sys-img/google_apis_playstore/arm64-v8a-36_r07.zip", sha1: "5b91ef80a5eb60d7b7167528db259c2a12d20e9c", ukuran: 1_886_527_965,
+  Paket(alamat: "sys-img/google_apis_playstore/arm64-v8a-37.2_r08.zip", sha1: "b8a193f175c25f0bd2041380a23999ca66c182b5", ukuran: 2_326_003_186,
         tujuan: sdk + "/" + citra, penanda: sdk + "/" + citra + "/arm64-v8a/system.img", nama: "sistem Android"),
 ]
 
@@ -51,6 +53,22 @@ func jalankan(_ p: String, _ a: [String]) throws -> Int32 {
   t.standardOutput = FileHandle.nullDevice; t.standardError = FileHandle.nullDevice
   try t.run(); t.waitUntilExit(); return t.terminationStatus
 }
+/// Menjalankan perintah dengan batas waktu dan mengembalikan keluarannya.
+func keluaran(_ p: String, _ a: [String], batas: TimeInterval) -> String {
+  let t = Process(), pipa = Pipe(); t.executableURL = URL(fileURLWithPath: p); t.arguments = a
+  t.standardOutput = pipa; t.standardError = FileHandle.nullDevice; t.standardInput = FileHandle.nullDevice
+  guard (try? t.run()) != nil else { return "" }
+  let henti = DispatchWorkItem { if t.isRunning { t.terminate() } }
+  DispatchQueue.global().asyncAfter(deadline: .now() + batas, execute: henti)
+  let d = pipa.fileHandleForReading.readDataToEndOfFile(); t.waitUntilExit(); henti.cancel()
+  return (String(data: d, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+}
+func adb(_ a: [String], batas: TimeInterval = 20) -> String { keluaran(sdk + "/platform-tools/adb", ["-s", "emulator-5554"] + a, batas: batas) }
+func baris(_ isi: String, _ k: String) -> String? { isi.split(separator: "\n").first { $0.hasPrefix(k + "=") }.map { String($0.dropFirst(k.count + 1)) } }
+/// Folder citra Android yang sedang dipakai, relatif terhadap sdk.
+func citraAktif() -> String { baris((try? String(contentsOfFile: avd + "/polos.avd/config.ini", encoding: .utf8)) ?? "", "image.sysdir.1") ?? citra + "/arm64-v8a/" }
+var generasiLama: Bool { citraAktif() != citra + "/arm64-v8a/" }
+
 func sidik<H: HashFunction>(_ p: String, _ jenis: H.Type) -> String {
   guard let f = FileHandle(forReadingAtPath: p) else { return "" }
   defer { try? f.close() }
@@ -62,7 +80,7 @@ func sidik<H: HashFunction>(_ p: String, _ jenis: H.Type) -> String {
   return h.finalize().map { String(format: "%02x", $0) }.joined()
 }
 
-final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuDelegate {
   var ikonMenu: NSStatusItem?
   var jendela: NSWindow?
   let label = NSTextField(labelWithString: "Menyiapkan")
@@ -114,6 +132,9 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let m = NSMenu()
     m.addItem(withTitle: "Tampilkan Android", action: #selector(tampilkan), keyEquivalent: "").target = self
     m.addItem(withTitle: "Get Update", action: #selector(getUpdate), keyEquivalent: "").target = self
+    m.addItem(withTitle: "Naik ke \(generasi)", action: #selector(naikManual), keyEquivalent: "").target = self
+    m.addItem(withTitle: "Kembali ke Android Sebelumnya", action: #selector(kembaliManual), keyEquivalent: "").target = self
+    m.delegate = self
     m.addItem(withTitle: "Daftar Pintasan dan Gestur", action: #selector(daftarPintasan), keyEquivalent: "").target = self
     m.addItem(withTitle: "Pengaturan Trackpad", action: #selector(pengaturanTrackpad), keyEquivalent: "").target = self
     m.addItem(.separator())
@@ -144,7 +165,9 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
       _ = tanya("Mac ini memakai chip Intel", "Android Polos butuh Mac dengan chip M-series.", ["OK"]); NSApp.terminate(nil); return
     }
     pasangMenu()
-    if fm.fileExists(atPath: root + "/.terpasang-1"), paket.allSatisfy({ fm.fileExists(atPath: $0.penanda) }) { bukaAndroid(); cekUpdate(manual: false) }
+    if fm.fileExists(atPath: root + "/.terpasang-1"), paket.prefix(2).allSatisfy({ fm.fileExists(atPath: $0.penanda) }), fm.fileExists(atPath: sdk + "/" + citraAktif() + "system.img") {
+      rapikanCadangan()
+      bukaAndroid(); cekUpdate(manual: false) }
     else { mulaiPasang() }
   }
   func applicationShouldHandleReopen(_ s: NSApplication, hasVisibleWindows: Bool) -> Bool {
@@ -200,7 +223,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
   func mintaPersetujuan() -> Bool {
     if fm.fileExists(atPath: root + "/.lisensi-disetujui") { return true }
     while true {
-      switch tanya("Pasang Android?", "Android 16 dengan Play Store akan diunduh dari Google, sekitar 2,3 GB dan sekali saja.\n\nDengan memilih Setuju, Anda menerima lisensi Google.", ["Setuju", "Baca Lisensi", "Batal"]) {
+      switch tanya("Pasang Android?", "\(generasi) dengan Play Store akan diunduh dari Google, sekitar 2,8 GB dan sekali saja.\n\nDengan memilih Setuju, Anda menerima lisensi Google.", ["Setuju", "Baca Lisensi", "Batal"]) {
       case 0: return fm.createFile(atPath: root + "/.lisensi-disetujui", contents: nil)
       case 1: NSWorkspace.shared.open(URL(fileURLWithPath: root + "/LISENSI-GOOGLE.txt"))
       default: return false
@@ -220,12 +243,9 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
     if t.terminationStatus != 0 { throw Galat(pesan: "Unduhan terputus. Periksa internet, lalu coba lagi. Unduhan akan dilanjutkan dari posisi terakhir.") }
   }
-  func pasang() throws {
-    let jaga = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Memasang Android")
-    defer { ProcessInfo.processInfo.endActivity(jaga) }
-    for d in [sdk + "/platforms", sdk + "/" + citra, avd + "/polos.avd", tmp] { try fm.createDirectory(atPath: d, withIntermediateDirectories: true) }
-    let total = Double(paket.reduce(0) { $0 + $1.ukuran }); var sudah = 0
-    for p in paket {
+  func ambil(_ daftar: [Paket]) throws {
+    let total = Double(daftar.reduce(0) { $0 + $1.ukuran }); var sudah = 0
+    for p in daftar {
       let nama = (p.alamat as NSString).lastPathComponent, berkas = tmp + "/" + nama, tanda = root + "/." + nama + ".ok"
       if !(fm.fileExists(atPath: tanda) && fm.fileExists(atPath: p.penanda)) {
         if sidik(berkas, Insecure.SHA1.self) != p.sha1 {
@@ -244,7 +264,13 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
       }
       sudah += p.ukuran
     }
-    try "avd.ini.encoding=UTF-8\npath=\(avd)/polos.avd\ntarget=android-36\n".write(toFile: avd + "/polos.ini", atomically: true, encoding: .utf8)
+  }
+  func pasang() throws {
+    let jaga = ProcessInfo.processInfo.beginActivity(options: [.userInitiated, .idleSystemSleepDisabled], reason: "Memasang Android")
+    defer { ProcessInfo.processInfo.endActivity(jaga) }
+    for d in [sdk + "/platforms", sdk + "/" + citra, avd + "/polos.avd", tmp] { try fm.createDirectory(atPath: d, withIntermediateDirectories: true) }
+    try ambil(paket)
+    try "avd.ini.encoding=UTF-8\npath=\(avd)/polos.avd\ntarget=android-\(api)\n".write(toFile: avd + "/polos.ini", atomically: true, encoding: .utf8)
     let ini = avd + "/polos.avd/config.ini"
     if !fm.fileExists(atPath: ini) {
       let gb = sysctl("hw.memsize") >> 30, core = min(8, max(4, sysctl("hw.perflevel0.physicalcpu")))
@@ -275,13 +301,14 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
     catat("LAYAR \(lebar)x\(tinggi) untuk ruang \(Int(ruang.width))x\(Int(ruang.height - judul))")
     return (try? isi.write(toFile: ini, atomically: true, encoding: .utf8)) != nil
   }
-  func bukaAndroid() {
+  func bukaAndroid(dariAwal: Bool = false) {
     if let a = prosesAndroid() {   // sudah terbuka dari sesi sebelumnya
-      a.activate(options: [.activateIgnoringOtherApps]); pantau(a); return
+      a.activate(options: [.activateIgnoringOtherApps]); pantau(a); DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self.cekGenerasi(manual: false) }; return
     }
     let t = Process(); t.executableURL = URL(fileURLWithPath: sdk + "/emulator/emulator")
     t.arguments = ["-avd", "polos", "-gpu", "host", "-no-metrics", "-feature", "QtRawKeyboardInput"] + (uji != nil ? (env["ANDROIDPOLOS_ARG"] ?? "").split(separator: " ").map(String.init) : [])
-    if sesuaikanLayar() { t.arguments?.append("-no-snapshot-load") }
+    let berubah = sesuaikanLayar()
+    if berubah || dariAwal { t.arguments?.append("-no-snapshot-load") }
     t.currentDirectoryURL = URL(fileURLWithPath: rumah)
     var e = env
     e["ANDROID_HOME"] = sdk; e["ANDROID_SDK_ROOT"] = sdk; e["ANDROID_AVD_HOME"] = avd
@@ -298,6 +325,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let mulai = Date()
     t.terminationHandler = { p in DispatchQueue.main.async {
       self.android = nil; catat("ANDROID BERHENTI \(p.terminationStatus)")
+      if self.sibuk { self.menungguUpdate = true; return }
       if p.terminationStatus != 0 && self.pakaiTombol && Date().timeIntervalSince(mulai) < 10 {
         self.pakaiTombol = false; self.bukaAndroid(); return
       }
@@ -307,7 +335,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
       }
       self.selesai()
     } }
-    do { try t.run(); android = t; catat("ANDROID DIJALANKAN"); DispatchQueue.main.asyncAfter(deadline: .now() + 20) { if self.android != nil && !self.sibuk { self.cekTrackpad() } } }
+    do { try t.run(); android = t; catat("ANDROID DIJALANKAN"); DispatchQueue.main.asyncAfter(deadline: .now() + (uji != nil ? 6 : 25)) { if self.android != nil && !self.sibuk { self.cekTrackpad(); self.cekGenerasi(manual: false) } } }
     catch { _ = tanya("Android gagal dibuka", error.localizedDescription, ["OK"]); selesai() }
   }
   func pantau(_ a: NSRunningApplication) {
@@ -315,6 +343,113 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
   /// Aplikasi ikut tertutup bersama Android, kecuali sedang memperbarui diri.
   func selesai() { if sibuk { menungguUpdate = true } else { NSApp.terminate(nil) } }
+
+  // ---------- naik generasi Android
+  var cadangan: String { avd + "/polos-cadangan.avd" }
+  func menuNeedsUpdate(_ m: NSMenu) {
+    for i in m.items {
+      if i.action == #selector(naikManual) { i.isHidden = !generasiLama }
+      if i.action == #selector(kembaliManual) { i.isHidden = generasiLama || !fm.fileExists(atPath: cadangan) }
+    }
+  }
+  @objc func naikManual() { cekGenerasi(manual: true) }
+  @objc func kembaliManual() {
+    guard !sibuk, tanya("Kembali ke Android sebelumnya?", "Semua yang berubah di dalam Android sejak naik ke \(generasi) akan hilang, termasuk kemajuan game.", ["Batal", "Kembali"]) == 1 else { return }
+    sibuk = true; DispatchQueue.global().async { self.pulihkan() }
+  }
+  /// Cadangan dan citra lama dibuang setelah tiga hari tanpa dipakai kembali.
+  func rapikanCadangan() {
+    guard !generasiLama, let w = (try? fm.attributesOfItem(atPath: root + "/.naik"))?[.modificationDate] as? Date, Date().timeIntervalSince(w) > 3 * 86400 else { return }
+    DispatchQueue.global(qos: .utility).async {
+      let induk = sdk + "/system-images"
+      for f in (try? fm.contentsOfDirectory(atPath: induk)) ?? [] where f != "android-\(api)" { try? fm.removeItem(atPath: induk + "/" + f) }
+      try? fm.removeItem(atPath: self.cadangan); try? fm.removeItem(atPath: root + "/.naik"); catat("CADANGAN DIBUANG")
+    }
+  }
+  func cekGenerasi(manual: Bool) {
+    guard generasiLama, !sibuk, android != nil || prosesAndroid() != nil else { return }
+    let d = UserDefaults.standard, tunda = "nanti-" + api
+    if !manual && Date().timeIntervalSince1970 - d.double(forKey: tunda) < 86400 { return }
+    let sisa = ((try? URL(fileURLWithPath: rumah).resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage ?? 0) / 1_000_000_000
+    if sisa < 12 && uji == nil {
+      if manual { _ = tanya("Ruang kosong kurang", "Untuk naik ke \(generasi) dibutuhkan 12 GB. Tersedia \(sisa) GB.", ["OK"]) }
+      return
+    }
+    guard tanya("\(generasi) tersedia", "Game dan data Anda ikut dipindahkan, dan cadangannya disimpan tiga hari.\n\nUnduhannya sekitar 2,3 GB. Android tetap bisa dipakai selama mengunduh.", ["Naik ke \(generasi)", "Nanti"]) == 0
+    else { d.set(Date().timeIntervalSince1970, forKey: tunda); return }
+    sibuk = true; bukaJendela()
+    DispatchQueue.global().async {
+      do {
+        try fm.createDirectory(atPath: tmp, withIntermediateDirectories: true)
+        try fm.createDirectory(atPath: sdk + "/" + citra, withIntermediateDirectories: true)
+        try self.ambil([paket[2]]); try? fm.removeItem(atPath: tmp)
+        let lanjut: Bool = DispatchQueue.main.sync {
+          self.tutupJendela()
+          return self.tanya("\(generasi) siap dipakai", "Android akan ditutup lalu dibuka lagi. Simpan dulu permainan yang sedang berjalan.", ["Lanjutkan", "Nanti"]) == 0
+        }
+        guard lanjut else { throw Batal() }
+        try self.pindahGenerasi()
+      } catch {
+        DispatchQueue.main.async {
+          self.sibuk = false; self.tutupJendela()
+          if !(error is Batal) { _ = self.tanya("Belum bisa naik ke \(generasi)", (error as? Galat)?.pesan ?? error.localizedDescription, ["OK"]) }
+          if self.menungguUpdate { self.menungguUpdate = false; NSApp.terminate(nil) }
+        }
+      }
+    }
+  }
+  /// Menyimpan semua data ke disk lalu menutup Android. Tanpa sync, data yang baru ditulis bisa hilang saat Android menyala dari awal.
+  func tutupAndroid(simpan: Bool) -> Bool {
+    if simpan { _ = adb(["shell", "sync"], batas: 30) }
+    _ = adb(["emu", "kill"])
+    func hidup() -> Bool { DispatchQueue.main.sync { self.android?.isRunning == true || self.prosesAndroid() != nil } }
+    for i in 0..<180 where hidup() {
+      if i == (uji != nil ? 10 : 150) { DispatchQueue.main.sync { self.android?.terminate(); _ = self.prosesAndroid()?.terminate() } }
+      Thread.sleep(forTimeInterval: 0.5)
+    }
+    return !hidup()
+  }
+  func pindahGenerasi() throws {
+    let aktif = avd + "/polos.avd"
+    if adb(["shell", "getprop", "sys.boot_completed"]) != "1" && uji == nil { throw Galat(pesan: "Android belum selesai menyala. Tunggu sampai layar utamanya muncul, lalu pilih Naik ke \(generasi) di menu Android Polos.") }
+    guard tutupAndroid(simpan: true) else { throw Galat(pesan: "Android tidak mau ditutup. Tutup jendelanya, lalu coba lagi.") }
+    try? fm.removeItem(atPath: cadangan)
+    guard try jalankan("/bin/cp", ["-cR", aktif, cadangan]) == 0 else {
+      try? fm.removeItem(atPath: cadangan); DispatchQueue.main.async { self.bukaAndroid() }
+      throw Galat(pesan: "Cadangan data gagal dibuat, jadi Android tidak diubah.")
+    }
+    catat("CADANGAN DIBUAT")
+    var isi = try String(contentsOfFile: aktif + "/config.ini", encoding: .utf8)
+    for (k, v) in [("image.sysdir.1", citra + "/arm64-v8a/"), ("target", "android-" + api)] { if let l = baris(isi, k) { isi = isi.replacingOccurrences(of: "\(k)=\(l)", with: "\(k)=\(v)") } }
+    try isi.write(toFile: aktif + "/config.ini", atomically: true, encoding: .utf8)
+    try "avd.ini.encoding=UTF-8\npath=\(aktif)\ntarget=android-\(api)\n".write(toFile: avd + "/polos.ini", atomically: true, encoding: .utf8)
+    try? fm.removeItem(atPath: aktif + "/snapshots")
+    fm.createFile(atPath: root + "/.naik", contents: nil)
+    DispatchQueue.main.async { self.menungguUpdate = false; self.bukaAndroid(dariAwal: true) }
+    while true {
+      for _ in 0..<(uji != nil ? 3 : 120) {
+        Thread.sleep(forTimeInterval: 5)
+        if adb(["shell", "getprop", "sys.boot_completed"], batas: 8) == "1" {
+          catat("GENERASI BARU MENYALA")
+          DispatchQueue.main.async { self.sibuk = false; _ = self.tanya("\(generasi) sudah aktif", "Kalau ada game yang bermasalah, dalam tiga hari Anda bisa memilih Kembali ke Android Sebelumnya di menu Android Polos.", ["OK"]); if self.menungguUpdate { NSApp.terminate(nil) } }
+          return
+        }
+        if DispatchQueue.main.sync(execute: { self.android == nil }) { break }
+      }
+      if DispatchQueue.main.sync(execute: { self.tanya("\(generasi) belum menyala", "Data Anda aman di cadangan. Kembali ke Android sebelumnya, atau tunggu lebih lama?", ["Kembali", "Tunggu"]) }) == 0 { pulihkan(); return }
+    }
+  }
+  func pulihkan() {
+    let aktif = avd + "/polos.avd"
+    _ = tutupAndroid(simpan: false)
+    guard fm.fileExists(atPath: cadangan + "/config.ini") else { DispatchQueue.main.async { self.sibuk = false }; return }
+    try? fm.removeItem(atPath: aktif); try? fm.moveItem(atPath: cadangan, toPath: aktif); try? fm.removeItem(atPath: root + "/.naik")
+    let t = baris((try? String(contentsOfFile: aktif + "/config.ini", encoding: .utf8)) ?? "", "target") ?? "android-36"
+    try? "avd.ini.encoding=UTF-8\npath=\(aktif)\ntarget=\(t)\n".write(toFile: avd + "/polos.ini", atomically: true, encoding: .utf8)
+    UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: "nanti-" + api)
+    catat("DIPULIHKAN KE \(t)")
+    DispatchQueue.main.async { self.sibuk = false; self.menungguUpdate = false; self.bukaAndroid() }
+  }
 
   // ---------- Get Update
   @objc func getUpdate() { cekUpdate(manual: true) }

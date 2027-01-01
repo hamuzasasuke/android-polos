@@ -1,0 +1,25 @@
+name: Coba rakit dan pasang
+on:
+  push:
+    branches-ignore: [main]
+    paths: ['main.swift', 'rakit.sh', 'uji.sh', 'perangkat.ini']
+permissions:
+  contents: read
+jobs:
+  coba:
+    runs-on: macos-15-intel
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash rakit.sh
+      - env: {MANIFES: keluar/versi.json, PALSU: '1', RINGAN: '1'}
+        run: |
+          set -o pipefail
+          bash uji.sh 2>&1 | tee uji.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coba
+          path: |
+            hasil-uji
+            uji.txt

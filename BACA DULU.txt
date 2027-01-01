@@ -6,7 +6,7 @@ ANDROID POLOS
    jangan pindahkan ke Trash.
 3. Buka System Settings > Privacy & Security, gulir ke bawah,
    lalu klik "Open Anyway" di sebelah nama Android Polos.
-4. Klik Setuju pada lisensi Google, lalu tunggu unduhan 2,3 GB.
+4. Klik Setuju pada lisensi Google, lalu tunggu unduhan 2,8 GB.
 
 Syarat: chip M-series, macOS 12 atau lebih baru, ruang kosong 25 GB.
 

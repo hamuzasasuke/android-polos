@@ -1,7 +1,4 @@
-0.8
-8
-Keyboard ala Samsung Book Cover Keyboard: Esc untuk Back, Cmd untuk semua aplikasi, dan pintasan lainnya
-Gulir dan cubit trackpad kini halus, seperti sentuhan jari langsung
-Usap tiga jari: atas Recents, bawah Home, kiri dan kanan ganti aplikasi, ketuk Back
-Tombol di baris judul dikirim langsung ke Android
-Daftar lengkap ada di menu Android Polos di bilah menu Mac
+0.9
+9
+Android 17, generasi terbaru. Game dan data ikut dipindahkan, dengan cadangan tiga hari
+Ikon baru untuk generasi Android 17

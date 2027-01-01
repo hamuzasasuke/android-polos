@@ -12,7 +12,7 @@ curl -fsSL -o /tmp/e.zip $B/emulator-darwin_$M-16970787.zip && ditto -x -k /tmp/
 curl -fsSL -o /tmp/i.zip "$B/sys-img/$2/$Z" && ditto -x -k /tmp/i.zip "$S/$I"
 curl -fsSL -o /tmp/p.zip $B/platform-tools_r37.0.3-darwin.zip && ditto -x -k /tmp/p.zip "$S"
 printf 'path=%s\ntarget=android-%s\n' "$S/avd/polos.avd" "$1" > "$S/avd/polos.ini"
-sed -e "s/@CORE@/4/; s/@RAM@/4096/; s/arm64-v8a/$X/; s/=arm64/=$C/; s/google_apis_playstore/$2/; s/android-36/android-$1/g; s/PlayStore.enabled=true/PlayStore.enabled=false/" perangkat.ini > "$S/avd/polos.avd/config.ini"
+sed -e "s/@CORE@/4/; s/@RAM@/4096/; s/arm64-v8a/$X/; s/=arm64/=$C/; s/google_apis_playstore/$2/; s/android-37.2/android-$1/g; s/PlayStore.enabled=true/PlayStore.enabled=false/" perangkat.ini > "$S/avd/polos.avd/config.ini"
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m masukan.m
 clang -dynamiclib -fobjc-arc -framework AppKit -framework Carbon -o /tmp/tombol.dylib uji/tombol.m
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"; A="$S/platform-tools/adb"; L="$H/emulator.txt"

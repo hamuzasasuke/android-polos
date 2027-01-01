@@ -30,6 +30,15 @@ buka; sleep 20; cat "$U/catatan.txt"; screencapture -x "$U/3-versi-baru.png"
 lulus "versi baru terbuka" 'grep -q "MULAI $KINI" "$U/catatan.txt"'
 lulus "versi baru tahu sudah terbaru" 'grep -q "CEK $KINI" "$U/catatan.txt" && ! grep -q "TANYA.*tersedia" "$U/catatan.txt"'
 lulus "Android dijalankan" 'grep -q "ANDROID DIJALANKAN" "$U/catatan.txt"'
+if [ -n "${PALSU:-}" ]; then  # Android 16 lama: naik ke generasi baru, tidak menyala (tiruan), lalu kembali otomatis
+  pkill -f AndroidPolos/sdk/emulator; sleep 2; pkill -x AndroidPolos; sleep 2; R="$HOME/AndroidPolos"; C="$R/avd/polos.avd"
+  mkdir -p "$R/sdk/system-images/android-36/google_apis_playstore/arm64-v8a"; echo lama > "$R/sdk/system-images/android-36/google_apis_playstore/arm64-v8a/system.img"
+  sed -i '' -e 's/android-37.2/android-36/g' "$C/config.ini" "$R/avd/polos.ini"; echo simpanan > "$C/data-uji"; : > "$U/catatan.txt"
+  buka; for i in $(seq 40); do grep -q DIPULIHKAN "$U/catatan.txt" && break; sleep 4; done; sleep 6; cat "$U/catatan.txt"
+  lulus "menawarkan generasi baru dan membuat cadangan" 'grep -q "TANYA Android 17 tersedia" "$U/catatan.txt" && grep -q "CADANGAN DIBUAT" "$U/catatan.txt"'
+  lulus "gagal menyala lalu kembali dengan data utuh" 'grep -q "DIPULIHKAN KE android-36" "$U/catatan.txt" && grep -q "android-36" "$C/config.ini" && [ "$(cat "$C/data-uji")" = simpanan ]'
+  lulus "Android lama dijalankan lagi" '[ "$(tail -3 "$U/catatan.txt" | grep -c "ANDROID DIJALANKAN")" -ge 1 ]'
+fi
 [ -n "${PALSU:-}" ] || "$HOME/AndroidPolos/sdk/emulator/emulator" -accel-check; sysctl kern.hv_support machdep.cpu.brand_string hw.memsize
 ADB="$HOME/AndroidPolos/sdk/platform-tools/adb"
 if [ -n "${BOOT:-}" ]; then
