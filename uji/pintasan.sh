@@ -30,16 +30,14 @@ ulang; echo "mulai => $(fokus)"
 "$A" shell "dumpsys input" > "$H/dumpsys-input.txt"
 lewat() { "$A" shell "$2" 2>&1 | tail -1; sleep 3; N=$((N + 1)); echo "$1 => $(fokus)"; "$A" exec-out screencap -p > "$H/$(printf %02d $N)-$1.png"; ulang; }
 I="input keycombination"
-lewat meta "input keyevent 117"; lewat allapps "input keyevent 284"; lewat beranda "input keyevent 3"; lewat recents "input keyevent 187"; lewat kembali "input keyevent 4"
-lewat meta-n "$I 117 42"; lewat meta-slash "$I 117 76"; lewat meta-l "$I 117 40"; "$A" shell dumpsys power | grep -m1 mWakefulness=; ulang
-lewat notifikasi "cmd statusbar expand-notifications"; lewat tidur "input keyevent 223"; ulang
-lewat meta-ctrl-kiri "$I 117 113 21"; lewat meta-ctrl-atas "$I 117 113 19"; lewat meta-1 "$I 117 8"; lewat meta-2 "$I 117 9"; lewat meta-shift-s "$I 117 59 47"; lewat sysrq "input keyevent 120"
-lewat bahasa "input keyevent 204"; lewat alt-tab "$I 57 61"; lewat meta-tab "$I 117 61"
-echo "--- kecepatan"
-T=$(date +%s%N); "$A" shell "input keyevent 0"; echo "adb baru: $(( ($(date +%s%N) - T) / 1000000 )) ms"
-( sleep 1; for i in 1 2 3 4 5; do echo "S=\$(date +%s%N); input keyevent 0; E=\$(date +%s%N); echo sesi: \$(( (E-S)/1000000 )) ms"; sleep 1; done; echo exit ) | "$A" shell
-echo "--- kirim tombol lewat qwerty2"
-"$A" shell "am start -a android.intent.action.SENDTO -d sms:123 > /dev/null"; sleep 5
-for k in 42 29 56 100 125 127 97 54 58 15 1 57; do "$A" shell "sendevent $K 1 $k 1; sendevent $K 0 0 0; sendevent $K 1 $k 0; sendevent $K 0 0 0"; done
-"$A" shell dumpsys input | grep -iE "^ *[0-9]+: .*KeyEvent|RecentQueue|keyCode=" | tail -40 > "$H/antrean.txt"; cut -c1-220 "$H/antrean.txt"
+"$A" shell "am start -a android.settings.SETTINGS" >/dev/null; sleep 3; "$A" shell "am start -a android.intent.action.MAIN -c android.intent.category.APP_FILES -f 0x10000000" >/dev/null; sleep 4; echo "dua aplikasi => $(fokus)"
+K1() { "$A" shell "sendevent $K 1 $1 $2; sendevent $K 0 0 0"; }
+K1 56 1; K1 15 1; K1 15 0; sleep 0.1; K1 56 0; sleep 3; echo "alt-tab => $(fokus)"
+K1 42 1; K1 56 1; K1 15 1; K1 15 0; sleep 0.1; K1 56 0; K1 42 0; sleep 3; echo "alt-shift-tab => $(fokus)"
+K1 1 1; K1 1 0; sleep 3; echo "esc => $(fokus)"
+"$A" shell "am start -a android.settings.SETTINGS" >/dev/null; sleep 3
+for a in "kiri 21" "kanan 22" "atas 19"; do set -- $a; "$A" shell "input keycombination 117 113 $2"; sleep 4; echo "bagi $1 => $(fokus)"; "$A" exec-out screencap -p > "$H/bagi-$1.png"; "$A" shell "input keyevent 3"; sleep 2; "$A" shell "am start -a android.settings.SETTINGS" >/dev/null; sleep 3; done
+SENSOR() { "$A" shell "{ if dumpsys sensor_privacy | tr -d ' \\n' | grep -qE 'sensor=$1,?toggles=.?\\{?toggle_type=1state_type=1'; then cmd sensor_privacy disable 0 $2; else cmd sensor_privacy enable 0 $2; fi; }"; "$A" shell "dumpsys sensor_privacy" | tr -d ' \r\n' | grep -oE "sensor=$1[^}]*state_type=[12]"; }
+echo "kamera:"; SENSOR 2 camera; SENSOR 2 camera; SENSOR 2 camera; echo "mikrofon:"; SENSOR 1 microphone; SENSOR 1 microphone
+"$A" shell "{ p=\$(dumpsys activity activities | grep -m1 topResumedActivity | sed 's/.* u[0-9]* //; s/\/.*//'); case \"\$p\" in *launcher*|'') ;; *) am force-stop \$p; input keyevent 3;; esac; }"; sleep 3; echo "alt-f4 => $(fokus) $("$A" shell pidof com.android.settings)"
 "$A" emu kill; exit 0

@@ -1,0 +1,46 @@
+PINTASAN DAN GESTUR ANDROID POLOS
+Mengikuti Samsung Book Cover Keyboard. Option di Mac = Alt.
+
+TRACKPAD
+Satu jari, klik              Klik dan geser
+Dua jari, usap               Gulir
+Dua jari, cubit              Perbesar dan perkecil
+Dua jari, klik               Menu konteks (tekan lama)
+Tiga jari ke atas            Aplikasi terakhir (Recents)
+Tiga jari ke bawah           Home
+Tiga jari ke kiri, kanan     Ganti aplikasi
+Tiga jari, ketuk             Back
+
+SISTEM
+Esc, Cmd+Backspace           Back
+Cmd (tekan sendiri)          Semua aplikasi
+Cmd+Enter, Cmd+D             Home
+Option+Tab                   Ganti aplikasi
+Cmd+/                        Daftar pintasan Android
+Cmd+N                        Notifikasi
+Cmd+F                        Cari
+Cmd+Z                        Pengaturan
+Cmd+L                        Matikan layar (tekan tombol apa saja untuk menyalakan)
+Cmd+V                        Cast
+Cmd+Shift+S                  Tangkapan layar
+Cmd+Shift+V                  Kamera dimatikan atau dinyalakan
+Cmd+Shift+A                  Mikrofon dimatikan atau dinyalakan
+Shift+Spasi                  Ganti bahasa keyboard
+Cmd+Kiri, Cmd+Kanan          Bagi layar
+Cmd+Atas                     Layar penuh
+Cmd+Bawah                    Kecilkan (Home)
+Option+F4                    Tutup aplikasi
+
+APLIKASI
+Cmd+B Browser    Cmd+C Kontak     Cmd+E Email    Cmd+K Kalender
+Cmd+M Maps       Cmd+P Musik      Cmd+R File     Cmd+S Pesan
+
+MENGETIK
+Control+X, C, V, A, Z        Potong, salin, tempel, pilih semua, batalkan
+
+DIPEGANG macOS
+Cmd+Tab selalu membuka pengganti aplikasi Mac. Pakai Option+Tab atau usap
+tiga jari ke atas. Cmd+Q tetap menutup Android Polos.
+
+TIDAK ADA PADANANNYA DI ANDROID BIASA
+Cmd+W (Samsung DeX), Cmd+J (Samsung Tips), Cmd+angka (taskbar Samsung).

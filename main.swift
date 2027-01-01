@@ -114,9 +114,27 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
     let m = NSMenu()
     m.addItem(withTitle: "Tampilkan Android", action: #selector(tampilkan), keyEquivalent: "").target = self
     m.addItem(withTitle: "Get Update", action: #selector(getUpdate), keyEquivalent: "").target = self
+    m.addItem(withTitle: "Daftar Pintasan dan Gestur", action: #selector(daftarPintasan), keyEquivalent: "").target = self
+    m.addItem(withTitle: "Pengaturan Trackpad", action: #selector(pengaturanTrackpad), keyEquivalent: "").target = self
     m.addItem(.separator())
     m.addItem(withTitle: "Versi \(versi)", action: nil, keyEquivalent: "")
     s.menu = m; ikonMenu = s
+  }
+
+  // ---------- trackpad dan pintasan
+  @objc func daftarPintasan() { if let u = Bundle.main.url(forResource: "PINTASAN", withExtension: "txt") { NSWorkspace.shared.open(u) } }
+  @objc func pengaturanTrackpad() { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Trackpad-Settings.extension")!) }
+  /// Gestur tiga jari milik macOS berebut dengan gestur Android. Ditanyakan sekali saja; pengaturannya diubah sendiri oleh pengguna.
+  func cekTrackpad() {
+    guard !UserDefaults.standard.bool(forKey: "trackpadDitanya") else { return }
+    func nyala(_ k: String) -> Bool {
+      ["com.apple.AppleMultitouchTrackpad", "com.apple.driver.AppleBluetoothMultitouch.trackpad"].contains {
+        ((CFPreferencesCopyAppValue(k as CFString, $0 as CFString) as? NSNumber)?.intValue ?? 2) != 0
+      }
+    }
+    guard nyala("TrackpadThreeFingerVertSwipeGesture") || nyala("TrackpadThreeFingerHorizSwipeGesture") else { return }
+    UserDefaults.standard.set(true, forKey: "trackpadDitanya")
+    if tanya("Gestur tiga jari dipakai macOS", "Supaya usapan tiga jari hanya mengendalikan Android, ubah dua pilihan ini di Trackpad > More Gestures menjadi empat jari:\n\n• Swipe between full-screen applications\n• Mission Control", ["Buka Pengaturan", "Nanti"]) == 0 { pengaturanTrackpad() }
   }
 
   // ---------- mulai
@@ -289,7 +307,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
       }
       self.selesai()
     } }
-    do { try t.run(); android = t; catat("ANDROID DIJALANKAN") }
+    do { try t.run(); android = t; catat("ANDROID DIJALANKAN"); DispatchQueue.main.asyncAfter(deadline: .now() + 20) { if self.android != nil && !self.sibuk { self.cekTrackpad() } } }
     catch { _ = tanya("Android gagal dibuka", error.localizedDescription, ["OK"]); selesai() }
   }
   func pantau(_ a: NSRunningApplication) {

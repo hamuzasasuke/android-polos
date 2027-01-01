@@ -9,7 +9,7 @@ lipo -create "$W/arm64" "$W/x86_64" -output "$A/Contents/MacOS/AndroidPolos"
 sed "s/@VERSI@/$V/; s/@KODE@/$K/" Info.plist > "$A/Contents/Info.plist"; plutil -lint "$A/Contents/Info.plist"
 clang -dynamiclib -fobjc-arc -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -framework AppKit -o "$A/Contents/Resources/jendela.dylib" jendela.m masukan.m
 codesign -f -s - "$A/Contents/Resources/jendela.dylib"
-cp ikon.icns perangkat.ini "$A/Contents/Resources/"
+cp ikon.icns perangkat.ini PINTASAN.txt "$A/Contents/Resources/"
 codesign -f -s - "$A"; codesign --verify --deep --strict "$A"
 ditto -c -k --keepParent "$A" "keluar/$N.zip"
 mkdir "$W/dmg"; ditto "$A" "$W/dmg/Android Polos.app"; cp "BACA DULU.txt" "$W/dmg/"; ln -s /Applications "$W/dmg/Applications"
