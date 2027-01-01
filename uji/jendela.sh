@@ -13,11 +13,13 @@ sed -e 's/@CORE@/4/; s/@RAM@/3072/; s/arm64-v8a/x86_64/; s/=arm64/=x86_64/; s/go
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/tombol.dylib uji/tombol.m
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"
+# Driver OpenGL di mesin virtual GitHub jatuh setiap jendela berubah ukuran, jadi uji ini memakai swiftshader.
 skenario() {  # nama, lalu urutan perintah
   N=$1; shift; echo "=== $N: $*"; L="$H/emulator-$N.txt"; rm -f "$H/perintah"
-  DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu host -no-metrics -no-snapshot > "$L" 2>&1 &
+  DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-snapshot > "$L" 2>&1 &
   E=$!; sleep 40
-  for p in ok "$@"; do echo "$p" > "$H/perintah"; sleep 9; screencapture -x "$H/$N-$p.png"; kill -0 $E 2>/dev/null || break; done
+  if [ -n "${TUNGGU:-}" ]; then for i in $(seq 50); do [ "$("$S/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ] && { echo "Android menyala"; sleep 15; break; }; sleep 5; done; fi
+  for p in ok "$@"; do echo "$p" > "$H/perintah"; sleep 9; K=$((${K:-0} + 1)); screencapture -x "$H/$N-$K-$p.png"; kill -0 $E 2>/dev/null || break; done
   for i in $(seq 15); do kill -0 $E 2>/dev/null || break; [ "$p" = merah ] && sleep 4; done
   if kill -0 $E 2>/dev/null; then X="masih hidup"; pkill -9 -f qemu-system; else wait $E; X="berhenti dengan kode $?"; fi
   grep -A45 '^UJI' "$L" | grep -vE 'INFO|WARNING'
@@ -25,10 +27,8 @@ skenario() {  # nama, lalu urutan perintah
   sleep 4
 }
 G=0
-skenario merah merah
-skenario kuning kuning kembali
 skenario hijau hijau hijau
+skenario zoom zoom zoom
 skenario besar besar
-skenario zoom zoom
-skenario semua kuning kembali hijau hijau merah
+TUNGGU=1 skenario semua kuning kembali hijau hijau merah
 exit $G
