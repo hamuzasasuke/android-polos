@@ -1,11 +1,11 @@
 {
- "kode": 6,
- "versi": "0.6",
- "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.6/Android-Polos-0.6-Mac-Apple-Silicon.zip",
- "ukuran": 259108,
- "sha256": "6b4093c5018d2af44af6d065dc50fd8043a79ffe691f0ade7cfd3eb560b40ad5",
+ "kode": 7,
+ "versi": "0.7",
+ "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.7/Android-Polos-0.7-Mac-Apple-Silicon.zip",
+ "ukuran": 267634,
+ "sha256": "2912e762d5cf0c7c73fc00b6ca1b28ca6de8aef5cad56b28cf4a1e4f5ac51779",
  "catatan": [
-  "Jendela yang diperbesar kini mengisi layar Mac tanpa celah di samping",
-  "Resolusi Android mengikuti ukuran layar Mac"
+  "Tombol Kembali, Beranda, suara, dan daya dikirim langsung ke Android",
+  "Catatan tombol di folder AndroidPolos untuk mencari sebab bila ada yang tidak bekerja"
  ]
 }
