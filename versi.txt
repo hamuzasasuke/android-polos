@@ -1,6 +1,4 @@
-0.4
-4
-Tombol merah, kuning, dan hijau khas Mac di jendela Android
-Tombol hijau membuka layar penuh, tanpa panel samping
-Jendela dan menu bernama Android Polos
-Update diambil dari repo khusus Android Polos
+0.5
+5
+Tombol Kembali, Beranda, suara, dan lainnya kini ada di baris judul jendela
+Panel yang menggantung di luar jendela dihilangkan

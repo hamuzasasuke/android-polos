@@ -15,19 +15,69 @@ static BOOL milikAndroid(NSWindow *w) {
 
 static const NSWindowStyleMask Perlu = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
 
-// Panel tombol di samping jendela disembunyikan selama layar penuh.
-static void panel(BOOL sembunyi) {
-  for (NSWindow *p in NSApp.windows) {
-    if (milikAndroid(p) || !p.visible || p.title.length || ![p.className isEqualToString:@"QNSPanel"]) continue;
-    if (p.frame.size.width > 90 || p.frame.size.height < 200) continue;
-    if ((p.alphaValue < 0.5) != sembunyi) { p.alphaValue = sembunyi ? 0 : 1; p.ignoresMouseEvents = sembunyi; }
+// Panel tombol milik emulator adalah jendela terpisah di luar jendela Android. Panel itu dibuat tak terlihat,
+// dan tombolnya dipindahkan ke baris judul. Klik di sana diteruskan ke tombol asli pada panel.
+static NSWindow *panel(void) {
+  for (NSWindow *p in NSApp.windows)
+    if (!milikAndroid(p) && !p.title.length && [p.className isEqualToString:@"QNSPanel"] && p.frame.size.width < 90 && p.frame.size.height > 400) return p;
+  return nil;
+}
+
+@interface TombolAndroid : NSTitlebarAccessoryViewController
+@end
+@implementation TombolAndroid
+- (void)loadView {
+  // gambar, keterangan, letak tombol asli pada panel (jarak dari atas, panel setinggi 506)
+  NSArray *daftar = @[
+    @[ @"arrowtriangle.backward", @"Kembali", @346.5 ], @[ @"circle", @"Beranda", @390.5 ], @[ @"square", @"Aplikasi terakhir", @434.5 ],
+    @[ @"speaker.minus", @"Kecilkan suara", @126 ], @[ @"speaker.plus", @"Besarkan suara", @82 ], @[ @"rotate.left", @"Putar layar", @259 ],
+    @[ @"camera", @"Tangkapan layar", @171 ], @[ @"power", @"Tombol daya", @38.5 ], @[ @"ellipsis", @"Lainnya", @478.5 ],
+  ];
+  const CGFloat l = 27, t = 28;
+  NSView *v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, l * daftar.count + 8, t)];
+  for (NSUInteger i = 0; i < daftar.count; i++) {
+    NSArray *d = daftar[i];
+    NSImage *g = [NSImage imageWithSystemSymbolName:d[0] accessibilityDescription:d[1]];
+    NSButton *b = g ? [NSButton buttonWithImage:g target:self action:@selector(tekan:)] : [NSButton buttonWithTitle:[d[1] substringToIndex:1] target:self action:@selector(tekan:)];
+    b.frame = NSMakeRect(l * i, 0, l, t);
+    b.autoresizingMask = NSViewMinYMargin | NSViewMaxYMargin;
+    b.bordered = NO; b.refusesFirstResponder = YES; b.toolTip = d[1]; b.tag = (NSInteger)([d[2] doubleValue] * 10);
+    b.contentTintColor = NSColor.secondaryLabelColor;
+    [v addSubview:b];
   }
+  self.view = v;
+}
+- (void)tekan:(NSButton *)b {
+  NSWindow *p = panel(), *w = self.view.window;
+  if (!p) return;
+  NSSize u = p.frame.size;
+  NSPoint o = NSMakePoint(u.width / 2, u.height - b.tag / 10.0 * u.height / 506);
+  for (NSNumber *j in @[ @(NSEventTypeLeftMouseDown), @(NSEventTypeLeftMouseUp) ])
+    [p sendEvent:[NSEvent mouseEventWithType:j.unsignedIntegerValue location:o modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                windowNumber:p.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
+  if (b.tag != 4785) [w makeKeyWindow];  // supaya keyboard tetap mengarah ke Android
+}
+@end
+
+static void pindahkanTombol(NSWindow *w) {
+  NSWindow *p = panel();
+  if (!p) return;
+  BOOL ada = NO;
+  for (NSTitlebarAccessoryViewController *c in w.titlebarAccessoryViewControllers) if ([c isKindOfClass:TombolAndroid.class]) ada = YES;
+  if (!ada) {
+    TombolAndroid *c = [TombolAndroid new];
+    c.layoutAttribute = NSLayoutAttributeRight;
+    [w addTitlebarAccessoryViewController:c];
+  }
+  if (p.alphaValue > 0) p.alphaValue = 0;
+  if (!p.ignoresMouseEvents) p.ignoresMouseEvents = YES;
 }
 
 static void rapikan(NSWindow *w) {
   if (!milikAndroid(w) || w.miniaturized) return;
   BOOL penuh = (w.styleMask & NSWindowStyleMaskFullScreen) != 0;
-  panel(penuh);
+  if (!penuh) pindahkanTombol(w);
+  else if (panel().alphaValue > 0) panel().alphaValue = 0;
   if (![w.title isEqualToString:Nama]) w.title = Nama;
   if (penuh) {  // Android punya perbandingan layar tetap, jadi sisa ruangnya dibagi rata
     NSRect l = w.screen.frame, f = w.frame;

@@ -27,7 +27,6 @@ skenario() {  # nama, lalu urutan perintah
   sleep 4
 }
 G=0
-skenario hijau hijau hijau
-skenario kuning kuning kembali kuning kembali
+skenario panel klik-Putarlayar klik-Putarlayar klik-Tangkapanlayar klik-Lainnya
 skenario semua kuning kembali hijau hijau zoom merah
 exit $G

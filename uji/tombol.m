@@ -36,6 +36,10 @@ __attribute__((constructor)) static void mulai(void) {
       if ([s isEqual:@"kuning"]) [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
       if ([s isEqual:@"kembali"]) { [NSApp activateIgnoringOtherApps:YES]; [w deminiaturize:nil]; }
       if ([s isEqual:@"hijau"]) [w toggleFullScreen:nil];
+      if ([s hasPrefix:@"klik-"])
+        for (NSTitlebarAccessoryViewController *c in w.titlebarAccessoryViewControllers)
+          for (NSButton *b in c.view.subviews)
+            if ([[b.toolTip stringByReplacingOccurrencesOfString:@" " withString:@""] isEqual:[s substringFromIndex:5]]) { fprintf(stderr, "UJI diklik %s\n", s.UTF8String); [b performClick:nil]; }
       if ([s isEqual:@"zoom"]) [w zoom:nil];
       if ([s isEqual:@"besar"]) [w setFrame:NSMakeRect(60, 100, 1440, 928) display:YES];
       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ catat([@"setelah " stringByAppendingString:s]); });
