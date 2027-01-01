@@ -1,14 +1,11 @@
 {
- "kode": 8,
- "versi": "0.8",
- "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.8/Android-Polos-0.8-Mac-Apple-Silicon.zip",
- "ukuran": 301496,
- "sha256": "3e343dddfc6be88b21a140dc108c2f75ee74af9e322108bdc59e38a86c00b8d2",
+ "kode": 9,
+ "versi": "0.9",
+ "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.9/Android-Polos-0.9-Mac-Apple-Silicon.zip",
+ "ukuran": 708164,
+ "sha256": "527d499fc80b1b2a812f1a63f033c2723bdd73b8b2e16642b1d5a9407d8aeb2c",
  "catatan": [
-  "Keyboard ala Samsung Book Cover Keyboard: Esc untuk Back, Cmd untuk semua aplikasi, dan pintasan lainnya",
-  "Gulir dan cubit trackpad kini halus, seperti sentuhan jari langsung",
-  "Usap tiga jari: atas Recents, bawah Home, kiri dan kanan ganti aplikasi, ketuk Back",
-  "Tombol di baris judul dikirim langsung ke Android",
-  "Daftar lengkap ada di menu Android Polos di bilah menu Mac"
+  "Android 17, generasi terbaru. Game dan data ikut dipindahkan, dengan cadangan tiga hari",
+  "Ikon baru untuk generasi Android 17"
  ]
 }
