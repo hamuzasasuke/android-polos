@@ -18,6 +18,14 @@ clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/tombol.dylib uji/tombol.m
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"; A="$S/platform-tools/adb"; L="$H/emulator.txt"
 DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-snapshot ${ARG:-} > "$L" 2>&1 &
 E=$!; sleep 40; echo ok > "$H/perintah"
+if [ -n "${HANYA_JENDELA:-}" ]; then  # tanpa menunggu Android menyala: cukup melihat reaksi jendela
+  sleep 8
+  for p in asli-Putarlayar asli-Lainnya zoom; do kill -0 $E 2>/dev/null || break; echo "$p" > "$H/perintah"; sleep 15; screencapture -x "$H/$p.png"; done
+  kill -0 $E 2>/dev/null && echo "emulator hidup" || echo "emulator mati"
+  grep -A40 -E '^UJI' "$L" | grep -vE "INFO|WARNING|adb command"
+  find "$HOME/Library/Logs/DiagnosticReports" -name 'qemu*' -exec cp {} "$H/" ';'
+  pkill -9 -f qemu-system; exit 0
+fi
 T0=$(date +%s); for i in $(seq ${BATAS:-120}); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 6; done
 echo "menyala=$("$A" shell getprop sys.boot_completed 2>/dev/null) setelah $(( $(date +%s) - T0 )) detik"; sleep 30
 fokus() { "$A" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
