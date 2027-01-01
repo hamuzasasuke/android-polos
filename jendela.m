@@ -76,6 +76,8 @@ static void pindahkanTombol(NSWindow *w) {
 static void rapikan(NSWindow *w) {
   if (!milikAndroid(w) || w.miniaturized) return;
   BOOL penuh = (w.styleMask & NSWindowStyleMaskFullScreen) != 0;
+  NSTitlebarSeparatorStyle garis = penuh ? NSTitlebarSeparatorStyleNone : NSTitlebarSeparatorStyleAutomatic;
+  if (w.titlebarSeparatorStyle != garis) w.titlebarSeparatorStyle = garis;
   if (!penuh) pindahkanTombol(w);
   else if (panel().alphaValue > 0) panel().alphaValue = 0;
   if (![w.title isEqualToString:Nama]) w.title = Nama;
