@@ -47,7 +47,7 @@ static void rapikan(NSWindow *w) {
   }
 }
 
-// Setelah jendela kembali dari Dock, tombolnya tidak ikut digambar. Gayanya dipasang ulang supaya muncul lagi.
+// Setelah jendela kembali dari Dock atau layar penuh, tombolnya tidak ikut digambar. Gayanya dipasang ulang supaya muncul lagi.
 static void pasangUlang(NSWindow *w) {
   if (!milikAndroid(w) || w.miniaturized || (w.styleMask & NSWindowStyleMaskFullScreen)) return;
   w.styleMask &= ~Perlu;
@@ -64,10 +64,17 @@ __attribute__((constructor)) static void mulai(void) {
       [NSNotificationCenter.defaultCenter addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *k) {
         if ([k.object isKindOfClass:NSWindow.class] && NSThread.isMainThread) rapikan(k.object);
       }];
-    [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidDeminiaturizeNotification object:nil queue:nil usingBlock:^(NSNotification *k) {
-      NSWindow *w = k.object;
-      for (NSNumber *t in @[ @0.1, @0.8 ])
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ pasangUlang(w); });
-    }];
+    for (NSNotificationName n in @[ NSWindowDidDeminiaturizeNotification, NSWindowDidExitFullScreenNotification ])
+      [NSNotificationCenter.defaultCenter addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *k) {
+        NSWindow *w = k.object;
+        for (NSNumber *t in @[ @0.1, @0.8 ])
+          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ pasangUlang(w); });
+      }];
+    // Emulator kadang mengembalikan gaya jendelanya tanpa pemberitahuan.
+    dispatch_async(dispatch_get_main_queue(), ^{
+      NSTimer *t = [NSTimer timerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { for (NSWindow *w in NSApp.windows) rapikan(w); }];
+      t.tolerance = 0.5;
+      [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
+    });
   }
 }
