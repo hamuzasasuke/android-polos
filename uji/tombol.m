@@ -40,6 +40,28 @@ __attribute__((constructor)) static void mulai(void) {
         for (NSTitlebarAccessoryViewController *c in w.titlebarAccessoryViewControllers)
           for (NSButton *b in c.view.subviews)
             if ([[b.toolTip stringByReplacingOccurrencesOfString:@" " withString:@""] isEqual:[s substringFromIndex:5]]) { fprintf(stderr, "UJI diklik %s\n", s.UTF8String); [b performClick:nil]; }
+      if ([s hasPrefix:@"mouse-"] || [s hasPrefix:@"asli-"]) {  // klik lewat antrean peristiwa aplikasi, atau klik mouse tingkat sistem
+        BOOL asli = [s hasPrefix:@"asli-"]; NSString *n = [s substringFromIndex:asli ? 5 : 6];
+        for (NSTitlebarAccessoryViewController *c in w.titlebarAccessoryViewControllers)
+          for (NSButton *b in c.view.subviews) {
+            if (![[b.toolTip stringByReplacingOccurrencesOfString:@" " withString:@""] isEqual:n]) continue;
+            NSPoint o = [b convertPoint:NSMakePoint(NSMidX(b.bounds), NSMidY(b.bounds)) toView:nil], l = [w convertPointToScreen:o];
+            NSView *kena = [w.contentView.superview hitTest:[w.contentView.superview convertPoint:o fromView:nil]];
+            fprintf(stderr, "UJI %s di %s kena=%s\n", s.UTF8String, NSStringFromPoint(l).UTF8String, kena.className.UTF8String);
+            CGPoint g = CGPointMake(l.x, NSMaxY(NSScreen.screens.firstObject.frame) - l.y);
+            for (int i = 0; i < 3; i++)
+              dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((0.1 + i * 0.12) * NSEC_PER_SEC)), dispatch_get_global_queue(0, 0), ^{
+                if (asli) {
+                  CGEventRef e = CGEventCreateMouseEvent(NULL, i == 0 ? kCGEventMouseMoved : i == 1 ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, g, kCGMouseButtonLeft);
+                  CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+                } else if (i) {
+                  NSEvent *e = [NSEvent mouseEventWithType:i == 1 ? NSEventTypeLeftMouseDown : NSEventTypeLeftMouseUp location:o modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
+                                              windowNumber:w.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1];
+                  [NSApp postEvent:e atStart:NO];
+                }
+              });
+          }
+      }
       if ([s isEqual:@"zoom"]) [w zoom:nil];
       if ([s isEqual:@"besar"]) [w setFrame:NSMakeRect(60, 100, 1440, 928) display:YES];
       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ catat([@"setelah " stringByAppendingString:s]); });
