@@ -1,0 +1,16 @@
+name: Uji naik ke Android 17
+on:
+  push:
+    paths: ['uji/naik.sh', '.github/workflows/naik.yml']
+permissions:
+  contents: read
+jobs:
+  naik:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: sudo rm -rf /opt/hostedtoolcache /usr/share/dotnet; bash uji/naik.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: {name: naik, path: hasil-uji}
