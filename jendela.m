@@ -26,6 +26,10 @@ static BOOL milikAndroid(NSWindow *w) {
   if (port.integerValue > 0) Serial = [@"emulator-" stringByAppendingString:port];
   catat([NSString stringWithFormat:@"jendela ditemukan, %@, %@", Serial, NSProcessInfo.processInfo.operatingSystemVersionString]);
   objc_setAssociatedObject(w, Tanda, @YES, OBJC_ASSOCIATION_RETAIN);
+  // Ikon Dock: milik Android Polos, bukan emulator. Diulang karena emulator memasang ikonnya sendiri saat mulai.
+  NSImage *ikon = [[NSImage alloc] initWithContentsOfFile:[NSProcessInfo.processInfo.environment[@"ANDROID_HOME"].stringByDeletingLastPathComponent stringByAppendingPathComponent:@"ikon.icns"]];
+  if (ikon) for (NSNumber *t in @[ @0, @3, @10 ])
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ NSApp.applicationIconImage = ikon; });
   return YES;
 }
 

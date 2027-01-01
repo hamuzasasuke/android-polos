@@ -12,6 +12,7 @@ printf 'path=%s\ntarget=android-36\n' "$S/avd/polos.avd" > "$S/avd/polos.ini"
 sed -e 's/@CORE@/4/; s/@RAM@/3072/; s/android-37.2/android-36/g; s/arm64-v8a/x86_64/; s/=arm64/=x86_64/; s/google_apis_playstore/google_apis/; s/PlayStore.enabled=true/PlayStore.enabled=false/' perangkat.ini > "$S/avd/polos.avd/config.ini"
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m masukan.m
 clang -dynamiclib -fobjc-arc -framework AppKit -framework Carbon -o /tmp/tombol.dylib uji/tombol.m
+cp ikon.icns "$HOME/ikon.icns"
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"
 # Driver OpenGL di mesin virtual GitHub jatuh setiap jendela berubah ukuran, jadi uji ini memakai swiftshader.
 skenario() {  # nama, lalu urutan perintah

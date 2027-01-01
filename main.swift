@@ -314,6 +314,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     e["ANDROID_HOME"] = sdk; e["ANDROID_SDK_ROOT"] = sdk; e["ANDROID_AVD_HOME"] = avd
     e["PATH"] = sdk + "/platform-tools:" + (e["PATH"] ?? "/usr/bin:/bin")
     e["ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL"] = "60"   // cukup waktu untuk menyimpan keadaan saat ditutup
+    if let u = Bundle.main.url(forResource: "ikon", withExtension: "icns"), let d = try? Data(contentsOf: u) { try? d.write(to: URL(fileURLWithPath: root + "/ikon.icns"), options: .atomic) }
     // Tombol merah, kuning, hijau. Disalin keluar dari .app supaya tetap ada saat aplikasi diperbarui.
     if pakaiTombol, let u = Bundle.main.url(forResource: "jendela", withExtension: "dylib"), let d = try? Data(contentsOf: u),
        (try? d.write(to: URL(fileURLWithPath: root + "/jendela.dylib"), options: .atomic)) != nil {
