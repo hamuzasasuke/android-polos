@@ -11,7 +11,7 @@ jobs:
       matrix:
         include:
           - {os: macos-26-intel, api: 36, citra: google_apis, arg: '-accel off', jendela: '1'}
-          - {os: macos-26-intel, api: 30, citra: google_atd, jendela: '1'}
+          - {os: macos-26-intel, api: 30, citra: google_atd, arg: '-accel off', jendela: '1'}
           - {os: macos-26, api: 36, citra: google_apis, arg: '-accel off', jendela: '1'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40

@@ -2,7 +2,7 @@
 # Menguji tombol baris judul terhadap Android yang benar-benar menyala: bash uji/nyala.sh <api> <jenis citra>
 set -uo pipefail
 cd "$(dirname "$0")/.."
-H="$PWD/hasil-uji"; mkdir -p "$H"; export UJI_HASIL="$H" ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=30
+H="$PWD/hasil-uji"; mkdir -p "$H"; export UJI_HASIL="$H" ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=30 ANDROID_I_WANT_MY_TCG=yes
 if [ "$(uname -m)" = arm64 ]; then X=arm64-v8a; C=arm64; M=aarch64; else X=x86_64; C=x86_64; M=x64; fi
 S="$HOME/uji-sdk"; I=system-images/android-$1/$2; B=https://dl.google.com/android/repository
 mkdir -p "$S/platforms" "$S/$I" "$S/avd/polos.avd"
