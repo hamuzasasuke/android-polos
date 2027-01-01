@@ -5,10 +5,26 @@
 
 static NSString *const Nama = @"Android Polos";
 static const void *Tanda = &Tanda;
+static NSString *Serial = @"emulator-5554";
+
+// Catatan singkat di ~/AndroidPolos/tombol.txt, untuk mencari sebab bila tombol tidak bekerja.
+static void catat(NSString *s) {
+  NSString *sdk = NSProcessInfo.processInfo.environment[@"ANDROID_HOME"];
+  if (!sdk) return;
+  NSString *f = [sdk.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"tombol.txt"];
+  NSString *b = [NSString stringWithFormat:@"%@ %@\n", [NSDateFormatter localizedStringFromDate:NSDate.date dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterMediumStyle], s];
+  NSData *d = [b dataUsingEncoding:NSUTF8StringEncoding];
+  NSFileHandle *h = [NSFileHandle fileHandleForWritingAtPath:f];
+  if (!h || [h seekToEndOfFile] > 200000) { [d writeToFile:f atomically:YES]; return; }
+  [h writeData:d]; [h closeFile];
+}
 
 static BOOL milikAndroid(NSWindow *w) {
   if (objc_getAssociatedObject(w, Tanda)) return YES;
   if (![w.title hasPrefix:@"Android Emulator - "] || !(w.styleMask & NSWindowStyleMaskTitled)) return NO;
+  NSString *port = [w.title componentsSeparatedByString:@":"].lastObject;
+  if (port.integerValue > 0) Serial = [@"emulator-" stringByAppendingString:port];
+  catat([NSString stringWithFormat:@"jendela ditemukan, %@, %@", Serial, NSProcessInfo.processInfo.operatingSystemVersionString]);
   objc_setAssociatedObject(w, Tanda, @YES, OBJC_ASSOCIATION_RETAIN);
   return YES;
 }
@@ -27,11 +43,11 @@ static NSWindow *panel(void) {
 @end
 @implementation TombolAndroid
 - (void)loadView {
-  // gambar, keterangan, letak tombol asli pada panel (jarak dari atas, panel setinggi 506)
+  // gambar, keterangan, letak tombol asli pada panel (jarak dari atas, panel setinggi 506), kode tombol Android
   NSArray *daftar = @[
-    @[ @"arrowtriangle.backward", @"Kembali", @346.5 ], @[ @"circle", @"Beranda", @390.5 ], @[ @"square", @"Aplikasi terakhir", @434.5 ],
-    @[ @"speaker.minus", @"Kecilkan suara", @126 ], @[ @"speaker.plus", @"Besarkan suara", @82 ], @[ @"rotate.left", @"Putar layar", @259 ],
-    @[ @"camera", @"Tangkapan layar", @171 ], @[ @"power", @"Tombol daya", @38.5 ], @[ @"ellipsis", @"Lainnya", @478.5 ],
+    @[ @"arrowtriangle.backward", @"Kembali", @346.5, @4 ], @[ @"circle", @"Beranda", @390.5, @3 ], @[ @"square", @"Aplikasi terakhir", @434.5, @187 ],
+    @[ @"speaker.minus", @"Kecilkan suara", @126, @25 ], @[ @"speaker.plus", @"Besarkan suara", @82, @24 ], @[ @"rotate.left", @"Putar layar", @259, @0 ],
+    @[ @"camera", @"Tangkapan layar", @171, @0 ], @[ @"power", @"Tombol daya", @38.5, @26 ], @[ @"ellipsis", @"Lainnya", @478.5, @0 ],
   ];
   const CGFloat l = 27, t = 28;
   NSView *v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, l * daftar.count + 8, t)];
@@ -41,20 +57,47 @@ static NSWindow *panel(void) {
     NSButton *b = g ? [NSButton buttonWithImage:g target:self action:@selector(tekan:)] : [NSButton buttonWithTitle:[d[1] substringToIndex:1] target:self action:@selector(tekan:)];
     b.frame = NSMakeRect(l * i, 0, l, t);
     b.autoresizingMask = NSViewMinYMargin | NSViewMaxYMargin;
-    b.bordered = NO; b.refusesFirstResponder = YES; b.toolTip = d[1]; b.tag = (NSInteger)([d[2] doubleValue] * 10);
+    b.bordered = NO; b.refusesFirstResponder = YES; b.toolTip = d[1]; b.tag = (NSInteger)([d[2] doubleValue] * 10); b.identifier = [d[3] stringValue];
     b.contentTintColor = NSColor.secondaryLabelColor;
     [v addSubview:b];
   }
   self.view = v;
 }
 - (void)tekan:(NSButton *)b {
-  NSWindow *p = panel(), *w = self.view.window;
+  NSInteger kode = b.identifier.integerValue;
+  NSString *adb = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"] stringByAppendingPathComponent:@"platform-tools/adb"];
+  if (!kode || !adb || ![NSFileManager.defaultManager isExecutableFileAtPath:adb]) { [self lewatPanel:b]; return; }
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
+    NSTask *t = [NSTask new]; NSPipe *p = [NSPipe pipe];
+    t.executableURL = [NSURL fileURLWithPath:adb];
+    t.arguments = @[ @"-s", Serial, @"shell", @"input", @"keyevent", @(kode).stringValue ];
+    NSMutableDictionary *e = NSProcessInfo.processInfo.environment.mutableCopy;
+    [e removeObjectForKey:@"DYLD_INSERT_LIBRARIES"]; t.environment = e;
+    t.standardOutput = p; t.standardError = p;
+    NSDate *mulai = NSDate.date; NSError *g = nil; BOOL ok = [t launchAndReturnError:&g];
+    while (ok && t.running && -mulai.timeIntervalSinceNow < 4) usleep(10000);
+    if (ok && t.running) { [t terminate]; ok = NO; }
+    else if (ok) ok = t.terminationStatus == 0;
+    NSString *k = ok ? @"" : g ? g.localizedDescription : [[NSString alloc] initWithData:p.fileHandleForReading.availableData encoding:NSUTF8StringEncoding];
+    catat([NSString stringWithFormat:@"%@: adb %@ dalam %.2f detik %@", b.toolTip, ok ? @"berhasil" : @"gagal", -mulai.timeIntervalSinceNow, k ?: @""]);
+    if (!ok) dispatch_async(dispatch_get_main_queue(), ^{ [self lewatPanel:b]; });
+  });
+}
+// Cadangan, dan satu-satunya jalur untuk tombol milik emulator: menekan tombol asli pada panel yang tak terlihat.
+- (void)lewatPanel:(NSButton *)b {
+  NSWindow *p = panel(), *w = nil;
+  for (NSWindow *x in NSApp.windows) if (milikAndroid(x)) w = x;
+  catat([NSString stringWithFormat:@"%@: panel %@ tampak=%d, jendela %@ kunci=%d aktif=%d", b.toolTip, p ? NSStringFromRect(p.frame) : @"TIDAK ADA", p.visible,
+         NSStringFromRect(w.frame), w.keyWindow, NSApp.active]);
   if (!p) return;
+  if (!p.visible) [p orderFront:nil];
   NSSize u = p.frame.size;
   NSPoint o = NSMakePoint(u.width / 2, u.height - b.tag / 10.0 * u.height / 506);
+  p.ignoresMouseEvents = NO;
   for (NSNumber *j in @[ @(NSEventTypeLeftMouseDown), @(NSEventTypeLeftMouseUp) ])
     [p sendEvent:[NSEvent mouseEventWithType:j.unsignedIntegerValue location:o modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime
                                 windowNumber:p.windowNumber context:nil eventNumber:0 clickCount:1 pressure:1]];
+  p.ignoresMouseEvents = YES;
   if (b.tag != 4785) [w makeKeyWindow];  // supaya keyboard tetap mengarah ke Android
 }
 @end

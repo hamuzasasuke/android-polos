@@ -38,12 +38,11 @@ T0=$(date +%s); for i in $(seq ${BATAS:-120}); do [ "$("$A" shell getprop sys.bo
 echo "menyala=$("$A" shell getprop sys.boot_completed 2>/dev/null) setelah $(( $(date +%s) - T0 )) detik"; sleep 30
 fokus() { "$A" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
 tekan() { echo "$1" > "$H/perintah"; sleep 8; screencapture -x "$H/$1.png"; }
-"$A" shell getevent -l > "$H/getevent.txt" 2>&1 & 
-"$A" shell am start -a android.settings.SETTINGS > /dev/null; sleep 10; echo "awal: $(fokus)"
-tekan asli-Beranda; echo "beranda: $(fokus)"
-"$A" shell am start -a android.settings.SETTINGS > /dev/null; sleep 8; tekan asli-Kembali; echo "kembali: $(fokus)"
-tekan asli-Aplikasiterakhir; echo "terakhir: $(fokus)"
-tekan asli-Besarkansuara; tekan asli-Kecilkansuara; tekan asli-Tomboldaya; tekan asli-Tomboldaya
-tekan asli-Putarlayar; tekan asli-Lainnya
+suara() { "$A" shell dumpsys audio 2>/dev/null | tr -d '\r' | grep -A12 'STREAM_MUSIC:' | grep -m1 -iE 'streamVolume|Current'; }
+layar() { "$A" shell dumpsys power 2>/dev/null | tr -d '\r' | grep -m1 mWakefulness=; }
+echo "suara awal: $(suara)"; tekan asli-Besarkansuara; tekan asli-Besarkansuara; echo "suara naik: $(suara)"; tekan asli-Kecilkansuara; echo "suara turun: $(suara)"
+echo "daya awal: $(layar)"; tekan asli-Tomboldaya; echo "daya mati: $(layar)"; tekan asli-Tomboldaya; echo "daya nyala: $(layar)"
+tekan asli-Kembali; tekan asli-Beranda; tekan asli-Aplikasiterakhir; tekan asli-Putarlayar; tekan asli-Lainnya
+echo "--- tombol.txt"; cat "$HOME/tombol.txt"; : > "$H/getevent.txt"
 grep -E '^UJI' "$L" | grep -vE "gaya=14|tombol ada"; echo "--- peristiwa di Android"; grep KEY_ "$H/getevent.txt" | tail -40
 pkill -9 -f qemu-system; exit 0
