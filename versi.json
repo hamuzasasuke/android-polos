@@ -1,11 +1,14 @@
 {
- "kode": 7,
- "versi": "0.7",
- "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.7/Android-Polos-0.7-Mac-Apple-Silicon.zip",
- "ukuran": 267634,
- "sha256": "2912e762d5cf0c7c73fc00b6ca1b28ca6de8aef5cad56b28cf4a1e4f5ac51779",
+ "kode": 8,
+ "versi": "0.8",
+ "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.8/Android-Polos-0.8-Mac-Apple-Silicon.zip",
+ "ukuran": 301496,
+ "sha256": "3e343dddfc6be88b21a140dc108c2f75ee74af9e322108bdc59e38a86c00b8d2",
  "catatan": [
-  "Tombol Kembali, Beranda, suara, dan daya dikirim langsung ke Android",
-  "Catatan tombol di folder AndroidPolos untuk mencari sebab bila ada yang tidak bekerja"
+  "Keyboard ala Samsung Book Cover Keyboard: Esc untuk Back, Cmd untuk semua aplikasi, dan pintasan lainnya",
+  "Gulir dan cubit trackpad kini halus, seperti sentuhan jari langsung",
+  "Usap tiga jari: atas Recents, bawah Home, kiri dan kanan ganti aplikasi, ketuk Back",
+  "Tombol di baris judul dikirim langsung ke Android",
+  "Daftar lengkap ada di menu Android Polos di bilah menu Mac"
  ]
 }
