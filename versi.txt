@@ -1,4 +1,7 @@
-0.7
-7
-Tombol Kembali, Beranda, suara, dan daya dikirim langsung ke Android
-Catatan tombol di folder AndroidPolos untuk mencari sebab bila ada yang tidak bekerja
+0.8
+8
+Keyboard ala Samsung Book Cover Keyboard: Esc untuk Back, Cmd untuk semua aplikasi, dan pintasan lainnya
+Gulir dan cubit trackpad kini halus, seperti sentuhan jari langsung
+Usap tiga jari: atas Recents, bawah Home, kiri dan kanan ganti aplikasi, ketuk Back
+Tombol di baris judul dikirim langsung ke Android
+Daftar lengkap ada di menu Android Polos di bilah menu Mac

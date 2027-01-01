@@ -113,10 +113,23 @@ static int kodeAndroid(unsigned short k) {
 }
 
 static NSMutableIndexSet *ditekan;          // kode Linux yang sedang turun
-static BOOL cmd, cmdDipakai, altDipakai, tidur;
+static BOOL cmd, cmdDipakai, tidur;
+static double waktuTab;
 
-static void turun(int l) { if (l && ![ditekan containsIndex:l]) { [ditekan addIndex:l]; kirimKode(l, YES); } }
-static void naik(int l) { if (l && [ditekan containsIndex:l]) { [ditekan removeIndex:l]; kirimKode(l, NO); } }
+static void turun(int l) {
+  if (!l || [ditekan containsIndex:l]) return;
+  [ditekan addIndex:l]; kirimKode(l, YES);
+  if (l == 15) waktuTab = NSProcessInfo.processInfo.systemUptime;
+}
+static void naik(int l) {
+  if (!l || ![ditekan containsIndex:l]) return;
+  [ditekan removeIndex:l];
+  // Android 17 membiarkan daftar Alt+Tab terbuka bila Alt dilepas kurang dari 0,2 detik setelah Tab.
+  double sisa = 0.28 - (NSProcessInfo.processInfo.systemUptime - waktuTab);
+  if ((l == 56 || l == 100) && sisa > 0)
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(sisa * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if (![ditekan containsIndex:l]) kirimKode(l, NO); });
+  else kirimKode(l, NO);
+}
 static void lepasSemua(void) { [ditekan enumerateIndexesUsingBlock:^(NSUInteger l, BOOL *s) { kirimKode((int)l, NO); }]; [ditekan removeAllIndexes]; cmd = cmdDipakai = NO; }
 
 // Mengembalikan NO bila kombinasi itu tidak punya padanan.
@@ -135,7 +148,7 @@ static BOOL pintasanCmd(unsigned short k, NSEventModifierFlags f) {
     case 40: perintah(aplikasi(@"CALENDAR")); return YES;
     case 46: perintah(aplikasi(@"MAPS")); return YES;
     case 35: perintah(aplikasi(@"MUSIC")); return YES;
-    case 15: perintah(aplikasi(@"FILES")); return YES;
+    case 15: perintah(@"am start -n com.google.android.documentsui/com.android.documentsui.files.FilesActivity"); return YES;
     case 3: perintah(@"am start -a android.search.action.GLOBAL_SEARCH"); return YES;
     case 6: perintah(@"am start -a android.settings.SETTINGS"); return YES;
     case 1: perintah(shift ? @"input keyevent 120" : aplikasi(@"MESSAGING")); return YES;  // S: pesan, Shift+S: tangkapan layar
@@ -263,7 +276,7 @@ BOOL tigaJariAktif(void) { return paling >= 3 && jumlah > 0; }
 static void gantiAplikasi(BOOL mundur) {
   if (mundur) kirimKode(42, YES);
   kirimKode(56, YES); ketuk(15);
-  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ kirimKode(56, NO); if (mundur) kirimKode(42, NO); });
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 320 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ kirimKode(56, NO); if (mundur) kirimKode(42, NO); });
 }
 // n = jumlah jari, p = titik tengah (0..1, y ke atas). Dipanggil untuk setiap bingkai trackpad.
 void bingkaiTrackpad(int dari, int n, NSPoint p, double t) {
