@@ -16,7 +16,7 @@ export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"
 # Driver OpenGL di mesin virtual GitHub jatuh setiap jendela berubah ukuran, jadi uji ini memakai swiftshader.
 skenario() {  # nama, lalu urutan perintah
   N=$1; shift; echo "=== $N: $*"; L="$H/emulator-$N.txt"; rm -f "$H/perintah"
-  DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-snapshot > "$L" 2>&1 &
+  DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -feature QtRawKeyboardInput -no-snapshot > "$L" 2>&1 &
   E=$!; sleep 40
   if [ -n "${TUNGGU:-}" ]; then for i in $(seq 50); do [ "$("$S/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ] && { echo "Android menyala"; sleep 15; break; }; sleep 5; done; fi
   for p in ok "$@"; do echo "$p" > "$H/perintah"; sleep 9; K=$((${K:-0} + 1)); screencapture -x "$H/$N-$K-$p.png"; kill -0 $E 2>/dev/null || break; done

@@ -11,7 +11,7 @@ coba() { # nama perintah
   echo "== $1"; tail -n +$((a + 1)) "$H/getevent.txt" | tr -d '\r' | sed 's/^\[ *[0-9.]*\] //; s/\/dev\/input\///' | grep -vE "SYN_REPORT|MT_TOUCH_M|MT_PRESSURE|MT_ORIENT" | awk '{printf "%s%s ", $3, ($4 ~ /^[0-9a-f]+$/ ? ":" strtonum("0x" $4) : ":" $4)} END{print ""}' | cut -c1-900
 }
 type gawk >/dev/null 2>&1 && awk() { gawk "$@"; }
-coba klik-layar; coba klik-kanan; coba kunci-53; coba kunci-2-c; coba kunci-51-c; coba kunci-48-o; coba kunci-8-t; coba kunci-0-s; coba kunci-123; coba kunci-cmd; coba kunci-11-c; coba kunci-123-c
+coba klik-layar; coba klik-kanan; coba kunci-53; coba kunci-2-c; coba kunci-51-c; coba kunci-48-o; coba kunci-8-t; coba kunci-0-s; coba kunci-123; coba kunci-16-t; coba kunci-49; coba kunci-36; coba kunci-18; coba kunci-116; coba kunci-cmd; coba kunci-11-c; coba kunci-123-c
 coba tiga-atas; coba tiga-bawah; coba tiga-kanan; coba tiga-kiri; coba tiga-ketuk; coba gulir; coba gulir-jauh 9; coba cubit; coba asli-Kembali; coba asli-Besarkansuara
 coba asli-Putarlayar 10; coba klik-layar; coba gulir
 echo "--- tombol.txt"; cat "$HOME/tombol.txt"; grep -A30 "UJI CRASH" "$H/emulator.txt"; pkill -9 -f qemu-system; exit 0

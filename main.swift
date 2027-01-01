@@ -262,7 +262,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
       a.activate(options: [.activateIgnoringOtherApps]); pantau(a); return
     }
     let t = Process(); t.executableURL = URL(fileURLWithPath: sdk + "/emulator/emulator")
-    t.arguments = ["-avd", "polos", "-gpu", "host", "-no-metrics"] + (uji != nil ? (env["ANDROIDPOLOS_ARG"] ?? "").split(separator: " ").map(String.init) : [])
+    t.arguments = ["-avd", "polos", "-gpu", "host", "-no-metrics", "-feature", "QtRawKeyboardInput"] + (uji != nil ? (env["ANDROIDPOLOS_ARG"] ?? "").split(separator: " ").map(String.init) : [])
     if sesuaikanLayar() { t.arguments?.append("-no-snapshot-load") }
     t.currentDirectoryURL = URL(fileURLWithPath: rumah)
     var e = env
