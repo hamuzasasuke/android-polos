@@ -309,9 +309,9 @@ static void pasangTrackpad(void) {
   static NSMutableArray *tahan; if (!tahan) tahan = [NSMutableArray new];
   uint64_t (*nomor)(void *, uint64_t *) = dlsym(h, "MTDeviceGetDeviceID");
   for (CFIndex i = 0; i < n; i++) {
-    void *d = (void *)CFArrayGetValueAtIndex(a, i); uint64_t id = (uint64_t)i; if (nomor) nomor(d, &id);
-    if ([sudahAda containsObject:@(id)]) continue;
-    [sudahAda addObject:@(id)]; [tahan addObject:(__bridge id)d]; pasang(d, (void *)bingkaiMT); nyala(d, 0);
+    void *d = (void *)CFArrayGetValueAtIndex(a, i); uint64_t tanda = (uint64_t)i; if (nomor) nomor(d, &tanda);
+    if ([sudahAda containsObject:@(tanda)]) continue;
+    [sudahAda addObject:@(tanda)]; [tahan addObject:(__bridge id)d]; pasang(d, (void *)bingkaiMT); nyala(d, 0);
   }
   if (a) CFRelease(a);
 }
