@@ -71,6 +71,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
   var sibuk = false        // sedang memasang atau memperbarui
   var android: Process?
   var menungguUpdate = false
+  var pakaiTombol = true   // dimatikan bila emulator menolak pustaka jendela
 
   // ---------- tampilan
   func tanya(_ judul: String, _ isi: String, _ tombol: [String]) -> Int {
@@ -249,12 +250,21 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate {
     var e = env
     e["ANDROID_HOME"] = sdk; e["ANDROID_SDK_ROOT"] = sdk; e["ANDROID_AVD_HOME"] = avd
     e["PATH"] = sdk + "/platform-tools:" + (e["PATH"] ?? "/usr/bin:/bin")
+    e["ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL"] = "60"   // cukup waktu untuk menyimpan keadaan saat ditutup
+    // Tombol merah, kuning, hijau. Disalin keluar dari .app supaya tetap ada saat aplikasi diperbarui.
+    if pakaiTombol, let u = Bundle.main.url(forResource: "jendela", withExtension: "dylib"), let d = try? Data(contentsOf: u),
+       (try? d.write(to: URL(fileURLWithPath: root + "/jendela.dylib"), options: .atomic)) != nil {
+      e["DYLD_INSERT_LIBRARIES"] = root + "/jendela.dylib"
+    }
     t.environment = e
     let log = root + "/log.txt"; fm.createFile(atPath: log, contents: nil)
     let h = FileHandle(forWritingAtPath: log); t.standardOutput = h; t.standardError = h
     let mulai = Date()
     t.terminationHandler = { p in DispatchQueue.main.async {
       self.android = nil; catat("ANDROID BERHENTI \(p.terminationStatus)")
+      if p.terminationStatus != 0 && self.pakaiTombol && Date().timeIntervalSince(mulai) < 10 {
+        self.pakaiTombol = false; self.bukaAndroid(); return
+      }
       if p.terminationStatus != 0 && Date().timeIntervalSince(mulai) < 60 {
         let sebab = ((try? String(contentsOfFile: log, encoding: .utf8)) ?? "").split(separator: "\n").filter { $0.contains("FATAL") || $0.contains("ERROR") }.suffix(2).joined(separator: "\n")
         _ = self.tanya("Android gagal dibuka", "\(sebab.prefix(400))\n\nCatatan lengkap: \(log)", ["OK"])

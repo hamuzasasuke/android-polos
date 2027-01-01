@@ -2,7 +2,7 @@
 # Uji tombol jendela di Mac Intel dengan emulator Google asli (versi yang sama) dan Android x86_64.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-H="$PWD/hasil-uji"; mkdir -p "$H"; export UJI_HASIL="$H" UJI_MULAI="${UJI_MULAI:-150}"
+H="$PWD/hasil-uji"; mkdir -p "$H"; export UJI_HASIL="$H" ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=90
 S="$HOME/uji-sdk"; I=system-images/android-36/google_apis; B=https://dl.google.com/android/repository
 mkdir -p "$S/platforms" "$S/platform-tools" "$S/$I" "$S/avd/polos.avd"
 curl -fsSL -o /tmp/e.zip $B/emulator-darwin_x64-16970787.zip && ditto -x -k /tmp/e.zip "$S"
@@ -15,7 +15,8 @@ clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/tombol.dylib uji/tombol.m
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"
 DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics > "$H/emulator.txt" 2>&1 &
 E=$!
-for i in $(seq 420); do
+for i in $(seq 800); do
+  if [ ! -e "$H/siap" ] && [ $((i % 10)) = 0 ] && [ "$("$S/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; then sleep 20; touch "$H/siap"; fi
   for m in "$H"/minta-*; do [ -e "$m" ] && mv "$m" /tmp/diminta && screencapture -x "$H/jendela-${m##*minta-}.png"; done
   kill -0 $E 2>/dev/null || break
   sleep 1
