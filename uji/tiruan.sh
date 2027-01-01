@@ -3,7 +3,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."; sw_vers; H="$PWD/hasil-uji"; mkdir -p "$H"; export UJI_HASIL="$H"
 clang -fobjc-arc -framework AppKit -o /tmp/qemu-system-tiruan uji/tiruan.m
-clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m
+clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m masukan.m
 clang -dynamiclib -fobjc-arc -framework AppKit -framework Carbon -o /tmp/tombol.dylib uji/tombol.m
 for f in /tmp/jendela.dylib /tmp/tombol.dylib /tmp/qemu-system-tiruan; do codesign -f -s - $f 2>/dev/null; done
 DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib /tmp/qemu-system-tiruan 2> "$H/tiruan.txt" & E=$!; sleep 6

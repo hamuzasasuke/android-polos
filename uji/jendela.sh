@@ -10,7 +10,7 @@ curl -fsSL -o /tmp/i.zip $B/sys-img/google_apis/x86_64-36_r07.zip && ditto -x -k
 curl -fsSL -o /tmp/p.zip $B/platform-tools_r37.0.3-darwin.zip && ditto -x -k /tmp/p.zip "$S"
 printf 'path=%s\ntarget=android-36\n' "$S/avd/polos.avd" > "$S/avd/polos.ini"
 sed -e 's/@CORE@/4/; s/@RAM@/3072/; s/arm64-v8a/x86_64/; s/=arm64/=x86_64/; s/google_apis_playstore/google_apis/; s/PlayStore.enabled=true/PlayStore.enabled=false/' perangkat.ini > "$S/avd/polos.avd/config.ini"
-clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m
+clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m masukan.m
 clang -dynamiclib -fobjc-arc -framework AppKit -framework Carbon -o /tmp/tombol.dylib uji/tombol.m
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"
 # Driver OpenGL di mesin virtual GitHub jatuh setiap jendela berubah ukuran, jadi uji ini memakai swiftshader.

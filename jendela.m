@@ -1,14 +1,14 @@
 // Dimuat ke emulator Google lewat DYLD_INSERT_LIBRARIES (diizinkan oleh tanda tangan emulatornya).
 // Menambahkan tombol merah, kuning, dan hijau pada jendela Android, serta nama Android Polos.
-#import <AppKit/AppKit.h>
+#import "masukan.h"
 #import <objc/runtime.h>
 
 static NSString *const Nama = @"Android Polos";
 static const void *Tanda = &Tanda;
-static NSString *Serial = @"emulator-5554";
+NSString *Serial = @"emulator-5554";
 
 // Catatan singkat di ~/AndroidPolos/tombol.txt, untuk mencari sebab bila tombol tidak bekerja.
-static void catat(NSString *s) {
+void catat(NSString *s) {
   NSString *sdk = NSProcessInfo.processInfo.environment[@"ANDROID_HOME"];
   if (!sdk) return;
   NSString *f = [sdk.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"tombol.txt"];
@@ -27,6 +27,12 @@ static BOOL milikAndroid(NSWindow *w) {
   catat([NSString stringWithFormat:@"jendela ditemukan, %@, %@", Serial, NSProcessInfo.processInfo.operatingSystemVersionString]);
   objc_setAssociatedObject(w, Tanda, @YES, OBJC_ASSOCIATION_RETAIN);
   return YES;
+}
+
+NSWindow *jendelaAndroid(void) {
+  static __weak NSWindow *j;
+  if (!j || !objc_getAssociatedObject(j, Tanda)) for (NSWindow *w in NSApp.windows) if (milikAndroid(w)) j = w;
+  return j;
 }
 
 static const NSWindowStyleMask Perlu = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
@@ -65,6 +71,8 @@ static NSWindow *panel(void) {
 }
 - (void)tekan:(NSButton *)b {
   NSInteger kode = b.identifier.integerValue;
+  int langsung = kode == 4 ? 158 : kode == 3 ? 102 : kode == 187 ? 580 : kode == 25 ? 114 : kode == 24 ? 115 : kode == 26 ? 116 : 0;
+  if (langsung && ketuk(langsung)) { catat([b.toolTip stringByAppendingString:@": dikirim langsung"]); [jendelaAndroid() makeKeyWindow]; return; }
   NSString *adb = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"] stringByAppendingPathComponent:@"platform-tools/adb"];
   if (!kode || !adb || ![NSFileManager.defaultManager isExecutableFileAtPath:adb]) { [self lewatPanel:b]; return; }
   dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INTERACTIVE, 0), ^{
@@ -167,6 +175,7 @@ __attribute__((constructor)) static void mulai(void) {
       }];
     // Emulator kadang mengembalikan gaya jendelanya tanpa pemberitahuan.
     dispatch_async(dispatch_get_main_queue(), ^{
+      pasangMasukan();
       NSTimer *t = [NSTimer timerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { for (NSWindow *w in NSApp.windows) rapikan(w); }];
       t.tolerance = 0.5;
       [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];

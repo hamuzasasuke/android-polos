@@ -1,7 +1,7 @@
 name: Uji jendela
 on:
   push:
-    paths: ['jendela.m', 'uji/**', '.github/workflows/jendela.yml']
+    paths: ['jendela.m', 'masukan.*', 'uji/**', '.github/workflows/jendela.yml']
 permissions:
   contents: read
 jobs:

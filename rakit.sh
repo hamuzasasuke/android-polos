@@ -7,7 +7,7 @@ W=$(mktemp -d); A="$W/Android Polos.app"; mkdir -p "$A/Contents/MacOS" "$A/Conte
 for a in arm64 x86_64; do swiftc -O -target $a-apple-macos12.0 -o "$W/$a" main.swift; done  # x86_64 hanya untuk pengujian dan pesan di Mac Intel
 lipo -create "$W/arm64" "$W/x86_64" -output "$A/Contents/MacOS/AndroidPolos"
 sed "s/@VERSI@/$V/; s/@KODE@/$K/" Info.plist > "$A/Contents/Info.plist"; plutil -lint "$A/Contents/Info.plist"
-clang -dynamiclib -fobjc-arc -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -framework AppKit -o "$A/Contents/Resources/jendela.dylib" jendela.m
+clang -dynamiclib -fobjc-arc -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -framework AppKit -o "$A/Contents/Resources/jendela.dylib" jendela.m masukan.m
 codesign -f -s - "$A/Contents/Resources/jendela.dylib"
 cp ikon.icns perangkat.ini "$A/Contents/Resources/"
 codesign -f -s - "$A"; codesign --verify --deep --strict "$A"

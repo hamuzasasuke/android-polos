@@ -3,6 +3,7 @@
 #import <execinfo.h>
 #import <signal.h>
 #import <Carbon/Carbon.h>
+#import <dlfcn.h>
 
 // Layanan ikon di mesin uji macOS 26 tidak menjawab dan membuat emulator macet, jadi gambar ikonnya dilewati.
 #pragma clang diagnostic push
@@ -44,7 +45,7 @@ __attribute__((constructor)) static void mulai(void) {
       if ([s isEqual:@"kuning"]) [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
       if ([s isEqual:@"kembali"]) { [NSApp activateIgnoringOtherApps:YES]; [w deminiaturize:nil]; }
       if ([s isEqual:@"hijau"]) [w toggleFullScreen:nil];
-      if ([s hasPrefix:@"klik-"])
+      if ([s hasPrefix:@"klik-"] && ![s isEqual:@"klik-layar"] && ![s isEqual:@"klik-kanan"])
         for (NSTitlebarAccessoryViewController *c in w.titlebarAccessoryViewControllers)
           for (NSButton *b in c.view.subviews)
             if ([[b.toolTip stringByReplacingOccurrencesOfString:@" " withString:@""] isEqual:[s substringFromIndex:5]]) { fprintf(stderr, "UJI diklik %s\n", s.UTF8String); [b performClick:nil]; }
@@ -69,6 +70,50 @@ __attribute__((constructor)) static void mulai(void) {
                 }
               });
           }
+      }
+      if ([s hasPrefix:@"kunci-"]) {  // kunci-<kode Mac>-<bendera>, mis. kunci-2-cs untuk Cmd+Shift+D; kunci-cmd untuk Cmd saja
+        NSArray *b = [s componentsSeparatedByString:@"-"]; NSString *m = b.count > 2 ? b[2] : [b[1] isEqual:@"cmd"] ? @"c" : @"";
+        CGEventFlags f = 0; NSMutableArray *urut = [NSMutableArray new];
+        struct { NSString *h; CGEventFlags f; int k; } t[] = { {@"c", kCGEventFlagMaskCommand, 55}, {@"s", kCGEventFlagMaskShift, 56}, {@"t", kCGEventFlagMaskControl, 59}, {@"o", kCGEventFlagMaskAlternate, 58} };
+        for (int i = 0; i < 4; i++) if ([m containsString:t[i].h]) { f |= t[i].f; [urut addObject:@[ @(t[i].k), @YES, @(f) ]]; }
+        NSArray *lepas = urut.copy;
+        if (![b[1] isEqual:@"cmd"]) { [urut addObject:@[ b[1], @YES, @(f) ]]; [urut addObject:@[ b[1], @NO, @(f) ]]; }
+        for (NSArray *x in lepas.reverseObjectEnumerator) { for (int i = 0; i < 4; i++) if (t[i].k == [x[0] intValue]) f &= ~t[i].f; [urut addObject:@[ x[0], @NO, @(f) ]]; }
+        [urut enumerateObjectsUsingBlock:^(NSArray *x, NSUInteger i, BOOL *stop) {
+          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((0.1 + i * 0.08) * NSEC_PER_SEC)), dispatch_get_global_queue(0, 0), ^{
+            CGEventRef e = CGEventCreateKeyboardEvent(NULL, [x[0] intValue], [x[1] boolValue]); CGEventSetFlags(e, [x[2] unsignedLongLongValue]); CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+          });
+        }];
+      }
+      if ([s isEqual:@"gulir"] || [s isEqual:@"gulir-jauh"]) {  // gulir trackpad sungguhan: mulai, bergerak, selesai
+        NSPoint l = [w convertPointToScreen:NSMakePoint(NSMidX(w.contentView.frame), NSMidY(w.contentView.frame))]; CGPoint g = CGPointMake(l.x, NSMaxY(NSScreen.screens.firstObject.frame) - l.y);
+        CGWarpMouseCursorPosition(g); int n = [s isEqual:@"gulir"] ? 10 : 60;
+        for (int i = 0; i <= n; i++)
+          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((0.3 + i * 0.03) * NSEC_PER_SEC)), dispatch_get_global_queue(0, 0), ^{
+            CGEventRef e = CGEventCreateScrollWheelEvent2(NULL, kCGScrollEventUnitPixel, 2, i == n ? 0 : -15, 0, 0);
+            CGEventSetIntegerValueField(e, kCGScrollWheelEventIsContinuous, 1); CGEventSetIntegerValueField(e, kCGScrollWheelEventScrollPhase, i == 0 ? 1 : i == n ? 4 : 2);
+            CGEventSetLocation(e, g); CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+          });
+      }
+      if ([s isEqual:@"cubit"]) {
+        void (*a)(NSRect, NSPoint) = dlsym(RTLD_DEFAULT, "cubitMulai"); void (*b)(NSRect, CGFloat) = dlsym(RTLD_DEFAULT, "cubitGerak"); void (*c)(void) = dlsym(RTLD_DEFAULT, "cubitSelesai");
+        NSRect r = w.contentView.bounds; a(r, NSMakePoint(NSMidX(r), NSMidY(r)));
+        for (int i = 0; i < 12; i++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (i + 1) * 40 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ b(r, 0.06); if (i == 11) c(); });
+      }
+      if ([s hasPrefix:@"tiga-"]) {  // tiga-atas, tiga-bawah, tiga-kiri, tiga-kanan, tiga-ketuk
+        void (*f)(int, int, NSPoint, double) = dlsym(RTLD_DEFAULT, "bingkaiTrackpad");
+        CGFloat x = [s hasSuffix:@"kanan"] ? 0.02 : [s hasSuffix:@"kiri"] ? -0.02 : 0, y = [s hasSuffix:@"atas"] ? 0.02 : [s hasSuffix:@"bawah"] ? -0.02 : 0; double t0 = NSProcessInfo.processInfo.systemUptime;
+        f(1, 1, NSMakePoint(0.4, 0.5), t0); f(1, 2, NSMakePoint(0.45, 0.5), t0 + 0.01); f(1, 3, NSMakePoint(0.5, 0.5), t0 + 0.02);
+        for (int i = 1; i <= 12; i++) f(1, 3, NSMakePoint(0.5 + x * i, 0.5 + y * i), t0 + 0.02 + i * 0.01);
+        f(1, 1, NSMakePoint(0.6, 0.5), t0 + 0.16); f(1, 0, NSZeroPoint, t0 + 0.17);
+      }
+      if ([s isEqual:@"klik-layar"] || [s isEqual:@"klik-kanan"]) {
+        BOOL kanan = [s hasSuffix:@"kanan"]; NSPoint l = [w convertPointToScreen:NSMakePoint(NSWidth(w.contentView.frame) * 0.25, NSHeight(w.contentView.frame) * 0.75)]; CGPoint g = CGPointMake(l.x, NSMaxY(NSScreen.screens.firstObject.frame) - l.y);
+        for (int i = 0; i < 3; i++)
+          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((0.1 + i * 0.12) * NSEC_PER_SEC)), dispatch_get_global_queue(0, 0), ^{
+            CGEventRef e = CGEventCreateMouseEvent(NULL, i == 0 ? kCGEventMouseMoved : i == 1 ? (kanan ? kCGEventRightMouseDown : kCGEventLeftMouseDown) : (kanan ? kCGEventRightMouseUp : kCGEventLeftMouseUp), g, kanan ? kCGMouseButtonRight : kCGMouseButtonLeft);
+            CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+          });
       }
       if ([s isEqual:@"tepi"]) {  // kursor ke tepi atas, supaya baris judul muncul saat layar penuh
         CGFloat x = NSMidX(w.screen.frame);

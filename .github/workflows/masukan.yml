@@ -1,0 +1,23 @@
+name: Uji keyboard dan trackpad
+on:
+  push:
+    paths: ['masukan.*', 'uji/masukan.sh', 'uji/tombol.m', '.github/workflows/masukan.yml']
+permissions:
+  contents: read
+jobs:
+  masukan:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install -q gawk || true
+      - run: |
+          set -o pipefail
+          bash uji/masukan.sh 2>&1 | tee masukan.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: masukan
+          path: |
+            hasil-uji
+            masukan.txt

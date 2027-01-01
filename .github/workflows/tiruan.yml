@@ -1,7 +1,7 @@
 name: Uji tombol tiruan
 on:
   push:
-    paths: ['jendela.m', 'uji/tiruan*', 'uji/tombol.m', '.github/workflows/tiruan.yml']
+    paths: ['jendela.m', 'masukan.*', 'uji/tiruan*', 'uji/tombol.m', '.github/workflows/tiruan.yml']
 permissions:
   contents: read
 jobs:
