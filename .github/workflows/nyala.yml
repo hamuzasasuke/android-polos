@@ -1,0 +1,27 @@
+name: Uji tombol dengan Android menyala
+on:
+  push:
+    paths: ['uji/nyala.sh', '.github/workflows/nyala.yml']
+permissions:
+  contents: read
+jobs:
+  nyala:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: macos-15-intel, api: 30, citra: google_atd}
+          - {os: macos-15-intel, api: 36, citra: google_apis}
+          - {os: macos-26-intel, api: 30, citra: google_atd}
+          - {os: macos-26, api: 30, citra: google_atd, arg: '-accel off', batas: 200}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - env: {ARG: '${{ matrix.arg }}', BATAS: '${{ matrix.batas }}'}
+        run: bash uji/nyala.sh ${{ matrix.api }} ${{ matrix.citra }}
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nyala-${{ matrix.os }}-${{ matrix.api }}
+          path: hasil-uji

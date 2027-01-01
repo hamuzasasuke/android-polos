@@ -1,0 +1,33 @@
+#!/bin/bash
+# Menguji tombol baris judul terhadap Android yang benar-benar menyala: bash uji/nyala.sh <api> <jenis citra>
+set -uo pipefail
+cd "$(dirname "$0")/.."
+H="$PWD/hasil-uji"; mkdir -p "$H"; export UJI_HASIL="$H" ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=30
+if [ "$(uname -m)" = arm64 ]; then X=arm64-v8a; C=arm64; M=aarch64; else X=x86_64; C=x86_64; M=x64; fi
+S="$HOME/uji-sdk"; I=system-images/android-$1/$2; B=https://dl.google.com/android/repository
+mkdir -p "$S/platforms" "$S/$I" "$S/avd/polos.avd"
+curl -fsS -o /tmp/s.xml "$B/sys-img/$2/sys-img2-3.xml"
+Z=$(xmllint --xpath "string(//remotePackage[@path='system-images;android-$1;$2;$X']//url)" /tmp/s.xml); sw_vers; echo "citra $Z"
+curl -fsSL -o /tmp/e.zip $B/emulator-darwin_$M-16970787.zip && ditto -x -k /tmp/e.zip "$S"
+curl -fsSL -o /tmp/i.zip "$B/sys-img/$2/$Z" && ditto -x -k /tmp/i.zip "$S/$I"
+curl -fsSL -o /tmp/p.zip $B/platform-tools_r37.0.3-darwin.zip && ditto -x -k /tmp/p.zip "$S"
+printf 'path=%s\ntarget=android-%s\n' "$S/avd/polos.avd" "$1" > "$S/avd/polos.ini"
+sed -e "s/@CORE@/4/; s/@RAM@/4096/; s/arm64-v8a/$X/; s/=arm64/=$C/; s/google_apis_playstore/$2/; s/android-36/android-$1/g; s/PlayStore.enabled=true/PlayStore.enabled=false/" perangkat.ini > "$S/avd/polos.avd/config.ini"
+clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m
+clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/tombol.dylib uji/tombol.m
+export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"; A="$S/platform-tools/adb"; L="$H/emulator.txt"
+DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-snapshot ${ARG:-} > "$L" 2>&1 &
+E=$!; sleep 40; echo ok > "$H/perintah"
+T0=$(date +%s); for i in $(seq ${BATAS:-120}); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 6; done
+echo "menyala=$("$A" shell getprop sys.boot_completed 2>/dev/null) setelah $(( $(date +%s) - T0 )) detik"; sleep 30
+fokus() { "$A" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d '\r'; }
+tekan() { echo "$1" > "$H/perintah"; sleep 8; screencapture -x "$H/$1.png"; }
+"$A" shell getevent -l > "$H/getevent.txt" 2>&1 & 
+"$A" shell am start -a android.settings.SETTINGS > /dev/null; sleep 10; echo "awal: $(fokus)"
+tekan asli-Beranda; echo "beranda: $(fokus)"
+"$A" shell am start -a android.settings.SETTINGS > /dev/null; sleep 8; tekan asli-Kembali; echo "kembali: $(fokus)"
+tekan asli-Aplikasiterakhir; echo "terakhir: $(fokus)"
+tekan asli-Besarkansuara; tekan asli-Kecilkansuara; tekan asli-Tomboldaya; tekan asli-Tomboldaya
+tekan asli-Putarlayar; tekan asli-Lainnya
+grep -E '^UJI' "$L" | grep -vE "gaya=14|tombol ada"; echo "--- peristiwa di Android"; grep KEY_ "$H/getevent.txt" | tail -40
+pkill -9 -f qemu-system; exit 0
