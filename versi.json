@@ -1,0 +1,11 @@
+{
+ "kode": 5,
+ "versi": "0.5",
+ "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.5/Android-Polos-0.5-Mac-Apple-Silicon.zip",
+ "ukuran": 250022,
+ "sha256": "eae943f2a39e5422bbee521bc4c01f2b26328e30221d5aedf767244ed2635503",
+ "catatan": [
+  "Tombol Kembali, Beranda, suara, dan lainnya kini ada di baris judul jendela",
+  "Panel yang menggantung di luar jendela dihilangkan"
+ ]
+}
