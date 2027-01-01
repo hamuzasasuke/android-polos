@@ -1,0 +1,18 @@
+name: Uji jendela
+on:
+  push:
+    paths: ['jendela.m', 'uji/**', '.github/workflows/jendela.yml']
+permissions:
+  contents: read
+jobs:
+  jendela:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash uji/jendela.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jendela
+          path: hasil-uji

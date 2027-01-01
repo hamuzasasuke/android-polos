@@ -1,0 +1,25 @@
+#!/bin/bash
+# Uji tombol jendela di Mac Intel dengan emulator Google asli (versi yang sama) dan Android x86_64.
+set -uo pipefail
+cd "$(dirname "$0")/.."
+H="$PWD/hasil-uji"; mkdir -p "$H"; export UJI_HASIL="$H" UJI_MULAI="${UJI_MULAI:-150}"
+S="$HOME/uji-sdk"; I=system-images/android-36/google_apis; B=https://dl.google.com/android/repository
+mkdir -p "$S/platforms" "$S/platform-tools" "$S/$I" "$S/avd/polos.avd"
+curl -fsSL -o /tmp/e.zip $B/emulator-darwin_x64-16970787.zip && ditto -x -k /tmp/e.zip "$S"
+curl -fsSL -o /tmp/i.zip $B/sys-img/google_apis/x86_64-36_r07.zip && ditto -x -k /tmp/i.zip "$S/$I"
+curl -fsSL -o /tmp/p.zip $B/platform-tools_r37.0.3-darwin.zip && ditto -x -k /tmp/p.zip "$S"
+printf 'path=%s\ntarget=android-36\n' "$S/avd/polos.avd" > "$S/avd/polos.ini"
+sed -e 's/@CORE@/4/; s/@RAM@/3072/; s/arm64-v8a/x86_64/; s/=arm64/=x86_64/; s/google_apis_playstore/google_apis/; s/PlayStore.enabled=true/PlayStore.enabled=false/' perangkat.ini > "$S/avd/polos.avd/config.ini"
+clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m
+clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/tombol.dylib uji/tombol.m
+export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"
+DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics > "$H/emulator.txt" 2>&1 &
+E=$!
+for i in $(seq 420); do
+  for m in "$H"/minta-*; do [ -e "$m" ] && mv "$m" /tmp/diminta && screencapture -x "$H/jendela-${m##*minta-}.png"; done
+  kill -0 $E 2>/dev/null || break
+  sleep 1
+done
+grep -E '^UJI|FATAL|ERROR' "$H/emulator.txt"; echo "--- akhir log"; tail -15 "$H/emulator.txt"
+if kill -0 $E 2>/dev/null; then echo "GAGAL  tombol merah tidak menutup Android"; "$S/platform-tools/adb" emu kill; exit 1; fi
+wait $E; echo "LULUS  Android tertutup lewat tombol merah, kode $?"
