@@ -1,5 +1,6 @@
 0.4
 4
 Tombol merah, kuning, dan hijau khas Mac di jendela Android
+Tombol hijau membuka layar penuh, tanpa panel samping
 Jendela dan menu bernama Android Polos
 Update diambil dari repo khusus Android Polos

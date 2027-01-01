@@ -28,6 +28,7 @@ static void rapikan(NSWindow *w) {
   if (!milikAndroid(w) || w.miniaturized) return;
   BOOL penuh = (w.styleMask & NSWindowStyleMaskFullScreen) != 0;
   panel(penuh);
+  if (![w.title isEqualToString:Nama]) w.title = Nama;
   if (penuh) {  // Android punya perbandingan layar tetap, jadi sisa ruangnya dibagi rata
     NSRect l = w.screen.frame, f = w.frame;
     NSPoint o = NSMakePoint(NSMinX(l) + floor((l.size.width - f.size.width) / 2), NSMinY(l) + floor((l.size.height - f.size.height) / 2));
@@ -44,7 +45,6 @@ static void rapikan(NSWindow *w) {
     if (!t.enabled) t.enabled = YES;
     if (t.alphaValue < 1) t.alphaValue = 1;
   }
-  if (![w.title isEqualToString:Nama]) w.title = Nama;
 }
 
 // Setelah jendela kembali dari Dock, tombolnya tidak ikut digambar. Gayanya dipasang ulang supaya muncul lagi.
