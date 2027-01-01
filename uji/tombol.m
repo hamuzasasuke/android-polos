@@ -2,6 +2,14 @@
 #import <AppKit/AppKit.h>
 #import <execinfo.h>
 #import <signal.h>
+#import <Carbon/Carbon.h>
+
+// Layanan ikon di mesin uji macOS 26 tidak menjawab dan membuat emulator macet, jadi gambar ikonnya dilewati.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+static OSStatus lewati(CGContextRef c, const CGRect *r, IconAlignmentType a, IconTransformType t, const RGBColor *w, PlotIconRefFlags f, IconRef i) { return noErr; }
+__attribute__((used, section("__DATA,__interpose"))) static struct { const void *baru, *lama; } ganti = { (const void *)lewati, (const void *)PlotIconRefInContext };
+#pragma clang diagnostic pop
 
 static NSWindow *android(void) {
   for (NSWindow *w in NSApp.windows) if ([w.title isEqualToString:@"Android Polos"]) return w;

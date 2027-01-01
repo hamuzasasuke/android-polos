@@ -14,7 +14,7 @@ curl -fsSL -o /tmp/p.zip $B/platform-tools_r37.0.3-darwin.zip && ditto -x -k /tm
 printf 'path=%s\ntarget=android-%s\n' "$S/avd/polos.avd" "$1" > "$S/avd/polos.ini"
 sed -e "s/@CORE@/4/; s/@RAM@/4096/; s/arm64-v8a/$X/; s/=arm64/=$C/; s/google_apis_playstore/$2/; s/android-36/android-$1/g; s/PlayStore.enabled=true/PlayStore.enabled=false/" perangkat.ini > "$S/avd/polos.avd/config.ini"
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m
-clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/tombol.dylib uji/tombol.m
+clang -dynamiclib -fobjc-arc -framework AppKit -framework Carbon -o /tmp/tombol.dylib uji/tombol.m
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"; A="$S/platform-tools/adb"; L="$H/emulator.txt"
 if [ -n "${REKAM:-}" ]; then
   for v in tanpa jendela tombol; do
@@ -25,7 +25,7 @@ if [ -n "${REKAM:-}" ]; then
   done; exit 0
 fi
 DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-snapshot -no-nested-warnings ${ARG:-} > "$L" 2>&1 &
-E=$!; sleep 40; echo ok > "$H/perintah"
+E=$!; sleep 12; [ -n "${HANYA_JENDELA:-}" ] && { sample $E 2 -file "$H/awal.sample" > /dev/null 2>&1; screencapture -x "$H/awal.png"; }; sleep 24; echo ok > "$H/perintah"
 if [ -n "${HANYA_JENDELA:-}" ]; then  # tanpa menunggu Android menyala: cukup melihat reaksi jendela
   sleep 8
   for p in asli-Putarlayar mouse-Putarlayar klik-Putarlayar asli-Lainnya; do kill -0 $E 2>/dev/null || break; echo "$p" > "$H/perintah"; sleep 15; screencapture -x "$H/$p.png"; done
