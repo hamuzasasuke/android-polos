@@ -17,11 +17,10 @@ export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$HOME/uji-avd" 
 nyala() { DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib "$S/emulator/emulator" -avd polos -gpu host -no-metrics > "$U/log-$1.txt" 2>&1 & E=$!; }
 perintah() { echo "$1" > "$U/perintah"; sleep 7; cat "$U/jawaban"; echo; screencapture -x "$U/$2.png"; }
 nyala 1
-for i in $(seq 60); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 5; done
-echo "boot: $(adb shell getprop sys.boot_completed)"; sleep 15; screencapture -x "$U/1-awal.png"
-perintah lihat 2-lihat; perintah kuning 3-kuning; perintah kembali 4-kembali; perintah hijau 5-hijau; perintah hijau 6-hijau-lagi
-perintah merah 7-merah
-for i in $(seq 40); do kill -0 $E 2>/dev/null || break; sleep 2; done
-if kill -0 $E 2>/dev/null; then echo "GAGAL merah: masih berjalan"; kill $E; sleep 10; else wait $E; echo "merah: berhenti dengan kode $?"; fi
-export ANDROIDPOLOS_LAYARPENUH=1; nyala 2; sleep 45; perintah hijau 8-layar-penuh; sleep 5; screencapture -x "$U/9-layar-penuh.png"; perintah hijau 10-keluar-penuh
-kill $E; tail -20 "$U/log-1.txt"
+sleep 60; screencapture -x "$U/1-awal.png"
+perintah ok 2-ok; perintah kuning 3-kuning; perintah kembali 4-kembali; perintah hijau 5-hijau; perintah hijau 6-hijau-lagi; perintah hijau 7-hijau-tiga
+if kill -0 $E 2>/dev/null; then echo "LULUS  emulator tetap hidup setelah semua tombol"; else echo "GAGAL  emulator mati"; fi
+perintah merah 8-merah
+for i in $(seq 30); do kill -0 $E 2>/dev/null || break; sleep 2; done
+if kill -0 $E 2>/dev/null; then echo "GAGAL  merah: masih berjalan"; kill $E; else wait $E; echo "merah: berhenti dengan kode $?"; fi
+find "$HOME/Library/Logs/DiagnosticReports" -name 'qemu*' -exec cp {} "$U/" ';'

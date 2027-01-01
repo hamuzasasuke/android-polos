@@ -1,6 +1,7 @@
 // Mengembalikan tombol merah, kuning, hijau pada jendela Android Emulator.
 // Dimuat ke proses emulator lewat DYLD_INSERT_LIBRARIES, yang memang diizinkan oleh tanda tangan Google.
 #import <AppKit/AppKit.h>
+#import <objc/runtime.h>
 
 static NSWindow *jendelaUtama(void) {
   for (NSWindow *w in NSApp.windows)
@@ -17,12 +18,37 @@ static void rapikan(NSWindow *w) {
     if (b.hidden) b.hidden = NO;
     if (!b.enabled) b.enabled = YES;
   }
-  // Tombol hijau memaksimalkan jendela, karena emulator mengatur sendiri perbandingan layarnya.
+  // Layar penuh bawaan macOS dimatikan, karena emulator mengatur sendiri perbandingan layarnya.
   NSWindowCollectionBehavior c = w.collectionBehavior & ~(NSWindowCollectionBehaviorFullScreenPrimary | NSWindowCollectionBehaviorFullScreenAuxiliary);
   c |= NSWindowCollectionBehaviorFullScreenNone;
-  if (getenv("ANDROIDPOLOS_LAYARPENUH"))
-    c = (c & ~NSWindowCollectionBehaviorFullScreenNone) | NSWindowCollectionBehaviorFullScreenPrimary;
   if (w.collectionBehavior != c) w.collectionBehavior = c;
+}
+
+// Zoom bawaan membuat emulator crash, jadi tombol hijau mengatur ukuran jendela sendiri:
+// sebesar mungkin dengan perbandingan layar tetap, dan kembali ke ukuran semula bila ditekan lagi.
+static NSRect semula;
+static NSRect ukuranBesar(NSWindow *w) {
+  const CGFloat panel = 58;  // tempat untuk panel tombol di sisi kanan
+  NSRect v = (w.screen ?: NSScreen.mainScreen).visibleFrame, isi = [w contentRectForFrameRect:w.frame];
+  CGFloat judul = w.frame.size.height - isi.size.height, rasio = isi.size.width / MAX(1, isi.size.height);
+  CGFloat l = MIN(v.size.width - panel, (v.size.height - judul) * rasio), t = l / rasio + judul;
+  return NSIntegralRect(NSMakeRect(v.origin.x + (v.size.width - panel - l) / 2, NSMaxY(v) - t, l, t));
+}
+static void (*zoomAsli)(id, SEL, id);
+static void zoomKami(NSWindow *w, SEL c, id pengirim) {
+  if (![w.title hasPrefix:@"Android Emulator - "]) { zoomAsli(w, c, pengirim); return; }
+  NSRect besar = ukuranBesar(w);
+  BOOL sudah = fabs(w.frame.size.width - besar.size.width) < 12 && fabs(w.frame.size.height - besar.size.height) < 12;
+  if (sudah && semula.size.width > 0) { [w setFrame:semula display:YES]; return; }
+  semula = w.frame;
+  [w setFrame:besar display:YES];
+}
+static void pasangZoom(void) {
+  Class k = NSClassFromString(@"QNSWindow");
+  Method m = class_getInstanceMethod(k, @selector(zoom:));
+  if (!m) return;
+  zoomAsli = (void (*)(id, SEL, id))method_getImplementation(m);
+  class_replaceMethod(k, @selector(zoom:), (IMP)zoomKami, method_getTypeEncoding(m));
 }
 
 // Hanya untuk pengujian otomatis: menekan tombol jendela sesuai isi berkas perintah.
@@ -36,6 +62,7 @@ static void dengarkanUji(NSString *dir) {
     if ([s isEqual:@"merah"]) [[w standardWindowButton:NSWindowCloseButton] performClick:nil];
     if ([s isEqual:@"kuning"]) [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
     if ([s isEqual:@"kembali"]) [w deminiaturize:nil];
+    if ([s isEqual:@"ok"]) for (NSWindow *x in NSApp.windows) if (x != w && x.visible && x.frame.size.width > 200) [x performClose:nil];
     if ([s isEqual:@"hijau"]) [[w standardWindowButton:NSWindowZoomButton] performClick:nil];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
       NSMutableString *o = [NSMutableString stringWithFormat:@"%@: ", s];
@@ -57,6 +84,7 @@ __attribute__((constructor)) static void mulai(void) {
     return;
   }
   dispatch_async(dispatch_get_main_queue(), ^{
+    pasangZoom();
     for (NSNotificationName n in @[NSWindowDidUpdateNotification, NSWindowDidBecomeKeyNotification, NSWindowDidBecomeMainNotification, NSWindowDidDeminiaturizeNotification, NSWindowDidChangeOcclusionStateNotification])
       [NSNotificationCenter.defaultCenter addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *x) { rapikan(x.object); }];
     const char *u = getenv("ANDROIDPOLOS_UJI");
