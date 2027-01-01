@@ -1,4 +1,4 @@
-name: Uji pintasan Android 16
+name: Uji pintasan Android 17
 on:
   push:
     paths: ['uji/pintasan.sh', '.github/workflows/pintasan.yml']
