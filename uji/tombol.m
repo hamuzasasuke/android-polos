@@ -25,7 +25,7 @@ __attribute__((constructor)) static void mulai(void) {
 }
 static void tunggu(void) {  // menunggu skrip menandai bahwa Android sudah menyala
   nanti(2, ^{
-    for (NSWindow *w in NSApp.windows) if (w.isVisible && w != android() && w.frame.size.width > 300) { catat(@"menutup peringatan"); [w performClose:nil]; }
+    for (NSWindow *w in NSApp.windows) if (w.isVisible && w.title.length == 0 && w.frame.size.width > 300 && w.frame.size.width < 600) { catat(@"menutup peringatan"); [w performClose:nil]; }
     NSString *f = [NSProcessInfo.processInfo.environment[@"UJI_HASIL"] stringByAppendingString:@"/siap"];
     if ([NSFileManager.defaultManager fileExistsAtPath:f]) urutan(); else tunggu();
   });
