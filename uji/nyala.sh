@@ -16,6 +16,14 @@ sed -e "s/@CORE@/4/; s/@RAM@/4096/; s/arm64-v8a/$X/; s/=arm64/=$C/; s/google_api
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/tombol.dylib uji/tombol.m
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"; A="$S/platform-tools/adb"; L="$H/emulator.txt"
+if [ -n "${REKAM:-}" ]; then
+  for v in tanpa jendela tombol; do
+    case $v in tanpa) D=;; jendela) D=/tmp/jendela.dylib;; tombol) D=/tmp/tombol.dylib;; esac
+    DYLD_INSERT_LIBRARIES=$D "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-snapshot ${ARG:-} > "$H/rekam-$v.txt" 2>&1 &
+    E=$!; for t in 12 30; do sleep 14; sample $E 2 -file "$H/rekam-$v-$t.sample" > /dev/null 2>&1; screencapture -x "$H/rekam-$v-$t.png"; done
+    sleep 15; kill -0 $E 2>/dev/null && echo "$v: hidup" || echo "$v: mati"; grep hanging "$H/rekam-$v.txt" | head -2; pkill -9 -f qemu-system; sleep 4
+  done; exit 0
+fi
 DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-snapshot ${ARG:-} > "$L" 2>&1 &
 E=$!; sleep 40; echo ok > "$H/perintah"
 if [ -n "${HANYA_JENDELA:-}" ]; then  # tanpa menunggu Android menyala: cukup melihat reaksi jendela

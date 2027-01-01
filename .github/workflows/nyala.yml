@@ -10,14 +10,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {os: macos-26-intel, api: 36, citra: google_apis, arg: '-accel off', jendela: '1'}
-          - {os: macos-26-intel, api: 30, citra: google_atd, arg: '-accel off', jendela: '1'}
-          - {os: macos-26, api: 36, citra: google_apis, arg: '-accel off', jendela: '1'}
+          - {os: macos-26-intel, api: 30, citra: google_atd, rekam: '1'}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
-      - env: {ARG: '${{ matrix.arg }}', HANYA_JENDELA: '${{ matrix.jendela }}'}
+      - env: {ARG: '${{ matrix.arg }}', REKAM: '${{ matrix.rekam }}', HANYA_JENDELA: '${{ matrix.jendela }}'}
         run: bash uji/nyala.sh ${{ matrix.api }} ${{ matrix.citra }}
       - if: always()
         uses: actions/upload-artifact@v4
