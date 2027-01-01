@@ -12,10 +12,13 @@ static void jatuh(int s) {
   fprintf(stderr, "UJI CRASH sinyal %d\n", s); backtrace_symbols_fd(b, n, 2); _exit(99);
 }
 static void catat(NSString *s) {
+  NSWindow *w = android(); NSButton *m = [w standardWindowButton:NSWindowCloseButton];
+  fprintf(stderr, "UJI %s: tombol ada=%d sembunyi=%d indukSembunyi=%d alfa=%.1f jendela=%d perilaku=%lu kunci=%d\n", s.UTF8String, m != nil, m.hidden,
+          m.hiddenOrHasHiddenAncestor, m.alphaValue, m.window == w, (unsigned long)w.collectionBehavior, w.keyWindow);
   for (NSWindow *x in NSApp.windows)
     if (x.visible || x.miniaturized)
-      fprintf(stderr, "UJI %s: '%s' %s isi=%s kecil=%d penuh=%d gaya=%lu\n", s.UTF8String, x.title.UTF8String, NSStringFromRect(x.frame).UTF8String,
-              NSStringFromRect(x.contentView.frame).UTF8String, x.miniaturized, (x.styleMask & NSWindowStyleMaskFullScreen) != 0, (unsigned long)x.styleMask);
+      fprintf(stderr, "UJI %s: '%s' %s isi=%s kecil=%d penuh=%d gaya=%lu alfa=%.0f\n", s.UTF8String, x.title.UTF8String, NSStringFromRect(x.frame).UTF8String,
+              NSStringFromRect(x.contentView.frame).UTF8String, x.miniaturized, (x.styleMask & NSWindowStyleMaskFullScreen) != 0, (unsigned long)x.styleMask, x.alphaValue);
 }
 __attribute__((constructor)) static void mulai(void) {
   if (![NSProcessInfo.processInfo.processName hasPrefix:@"qemu-system"]) return;
@@ -31,7 +34,7 @@ __attribute__((constructor)) static void mulai(void) {
       if ([s isEqual:@"ok"]) for (NSWindow *x in NSApp.windows) if (x != w && x.visible && !x.title.length && x.frame.size.width > 300 && x.frame.size.width < 600) [x performClose:nil];
       if ([s isEqual:@"merah"]) [[w standardWindowButton:NSWindowCloseButton] performClick:nil];
       if ([s isEqual:@"kuning"]) [[w standardWindowButton:NSWindowMiniaturizeButton] performClick:nil];
-      if ([s isEqual:@"kembali"]) [w deminiaturize:nil];
+      if ([s isEqual:@"kembali"]) { [NSApp activateIgnoringOtherApps:YES]; [w deminiaturize:nil]; }
       if ([s isEqual:@"hijau"]) [w toggleFullScreen:nil];
       if ([s isEqual:@"zoom"]) [w zoom:nil];
       if ([s isEqual:@"besar"]) [w setFrame:NSMakeRect(60, 100, 1440, 928) display:YES];

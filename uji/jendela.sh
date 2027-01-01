@@ -28,7 +28,6 @@ skenario() {  # nama, lalu urutan perintah
 }
 G=0
 skenario hijau hijau hijau
-skenario zoom zoom zoom
-skenario besar besar
-TUNGGU=1 skenario semua kuning kembali hijau hijau merah
+skenario kuning kuning kembali kuning kembali
+skenario semua kuning kembali hijau hijau zoom merah
 exit $G

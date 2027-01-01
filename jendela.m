@@ -13,10 +13,28 @@ static BOOL milikAndroid(NSWindow *w) {
   return YES;
 }
 
+static const NSWindowStyleMask Perlu = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
+
+// Panel tombol di samping jendela disembunyikan selama layar penuh.
+static void panel(BOOL sembunyi) {
+  for (NSWindow *p in NSApp.windows) {
+    if (milikAndroid(p) || !p.visible || p.title.length || ![p.className isEqualToString:@"QNSPanel"]) continue;
+    if (p.frame.size.width > 90 || p.frame.size.height < 200) continue;
+    if ((p.alphaValue < 0.5) != sembunyi) { p.alphaValue = sembunyi ? 0 : 1; p.ignoresMouseEvents = sembunyi; }
+  }
+}
+
 static void rapikan(NSWindow *w) {
-  if (!milikAndroid(w)) return;
-  NSWindowStyleMask perlu = NSWindowStyleMaskClosable | NSWindowStyleMaskMiniaturizable | NSWindowStyleMaskResizable;
-  if ((w.styleMask & perlu) != perlu) w.styleMask |= perlu;
+  if (!milikAndroid(w) || w.miniaturized) return;
+  BOOL penuh = (w.styleMask & NSWindowStyleMaskFullScreen) != 0;
+  panel(penuh);
+  if (penuh) {  // Android punya perbandingan layar tetap, jadi sisa ruangnya dibagi rata
+    NSRect l = w.screen.frame, f = w.frame;
+    NSPoint o = NSMakePoint(NSMinX(l) + floor((l.size.width - f.size.width) / 2), NSMinY(l) + floor((l.size.height - f.size.height) / 2));
+    if (w.screen && (fabs(o.x - f.origin.x) > 1 || fabs(o.y - f.origin.y) > 1)) [w setFrameOrigin:o];
+    return;
+  }
+  if ((w.styleMask & Perlu) != Perlu) w.styleMask |= Perlu;
   if (!(w.collectionBehavior & NSWindowCollectionBehaviorFullScreenPrimary))
     w.collectionBehavior = (w.collectionBehavior & ~(NSWindowCollectionBehaviorFullScreenAuxiliary | NSWindowCollectionBehaviorFullScreenNone))
       | NSWindowCollectionBehaviorFullScreenPrimary;
@@ -24,8 +42,17 @@ static void rapikan(NSWindow *w) {
     NSButton *t = [w standardWindowButton:b];
     if (t.hidden) t.hidden = NO;
     if (!t.enabled) t.enabled = YES;
+    if (t.alphaValue < 1) t.alphaValue = 1;
   }
   if (![w.title isEqualToString:Nama]) w.title = Nama;
+}
+
+// Setelah jendela kembali dari Dock, tombolnya tidak ikut digambar. Gayanya dipasang ulang supaya muncul lagi.
+static void pasangUlang(NSWindow *w) {
+  if (!milikAndroid(w) || w.miniaturized || (w.styleMask & NSWindowStyleMaskFullScreen)) return;
+  w.styleMask &= ~Perlu;
+  w.styleMask |= Perlu;
+  rapikan(w);
 }
 
 __attribute__((constructor)) static void mulai(void) {
@@ -37,5 +64,10 @@ __attribute__((constructor)) static void mulai(void) {
       [NSNotificationCenter.defaultCenter addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *k) {
         if ([k.object isKindOfClass:NSWindow.class] && NSThread.isMainThread) rapikan(k.object);
       }];
+    [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidDeminiaturizeNotification object:nil queue:nil usingBlock:^(NSNotification *k) {
+      NSWindow *w = k.object;
+      for (NSNumber *t in @[ @0.1, @0.8 ])
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(t.doubleValue * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ pasangUlang(w); });
+    }];
   }
 }
