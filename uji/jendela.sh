@@ -13,14 +13,22 @@ sed -e 's/@CORE@/4/; s/@RAM@/3072/; s/arm64-v8a/x86_64/; s/=arm64/=x86_64/; s/go
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/jendela.dylib jendela.m
 clang -dynamiclib -fobjc-arc -framework AppKit -o /tmp/tombol.dylib uji/tombol.m
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"
-DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics > "$H/emulator.txt" 2>&1 &
-E=$!
-for i in $(seq 800); do
-  if [ ! -e "$H/siap" ] && [ $((i % 10)) = 0 ] && [ "$("$S/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" = 1 ]; then sleep 20; touch "$H/siap"; fi
-  for m in "$H"/minta-*; do [ -e "$m" ] && mv "$m" /tmp/diminta && screencapture -x "$H/jendela-${m##*minta-}.png"; done
-  kill -0 $E 2>/dev/null || break
-  sleep 1
-done
-grep -E '^UJI|FATAL|ERROR' "$H/emulator.txt"; echo "--- akhir log"; tail -15 "$H/emulator.txt"
-if kill -0 $E 2>/dev/null; then echo "GAGAL  tombol merah tidak menutup Android"; "$S/platform-tools/adb" emu kill; exit 1; fi
-wait $E; echo "LULUS  Android tertutup lewat tombol merah, kode $?"
+skenario() {  # nama, lalu urutan perintah
+  N=$1; shift; echo "=== $N: $*"; L="$H/emulator-$N.txt"; rm -f "$H/perintah"
+  DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu host -no-metrics -no-snapshot > "$L" 2>&1 &
+  E=$!; sleep 40
+  for p in ok "$@"; do echo "$p" > "$H/perintah"; sleep 9; screencapture -x "$H/$N-$p.png"; kill -0 $E 2>/dev/null || break; done
+  for i in $(seq 15); do kill -0 $E 2>/dev/null || break; [ "$p" = merah ] && sleep 4; done
+  if kill -0 $E 2>/dev/null; then X="masih hidup"; pkill -9 -f qemu-system; else wait $E; X="berhenti dengan kode $?"; fi
+  grep -A45 '^UJI' "$L" | grep -vE 'INFO|WARNING'
+  case "$p:$X" in merah:"berhenti dengan kode 0"|[!m]*:"masih hidup") echo "LULUS  $N: $X";; *) echo "GAGAL  $N: $X setelah $p"; G=1;; esac
+  sleep 4
+}
+G=0
+skenario merah merah
+skenario kuning kuning kembali
+skenario hijau hijau hijau
+skenario besar besar
+skenario zoom zoom
+skenario semua kuning kembali hijau hijau merah
+exit $G
