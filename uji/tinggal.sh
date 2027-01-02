@@ -59,6 +59,11 @@ sisa() { echo "   slot menempel: $("$A" shell dumpsys input | tr -d '\r' | grep 
 coba3() { for app in Phone Gmail Photos; do siapkan $app; tikus; hasil "$1 $app"; done; sisa; }
 mulai2() { "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio -grpc 8554 > "$H/emulator-$1.txt" 2>&1 & for i in $(seq 90); do sleep 1; grep -qE "loaded snapshot|Failed to load" "$H/emulator-$1.txt" && break; done; sleep 15; grep -E "loaded snapshot|Failed to load" "$H/emulator-$1.txt"; W=$(xdotool search --name "Android Emulator - " | tail -1); tutup; timeout 60 "$A" wait-for-device; }
 henti() { "$A" shell sync; "$A" emu kill; for i in $(seq 170); do pgrep qemu-system >/dev/null || break; sleep 1; done; pkill -9 qemu-system; sleep 2; }
-coba3 sehat; python3 /tmp/g/jari.py tinggal; sleep 1; coba3 jari-tertinggal; "$A" emu rotate; sleep 8; coba3 jari-tertinggal-tegak; "$A" shell input keyevent 3; henti; mulai2 a; coba3 sesudah-tutup-buka
-python3 /tmp/g/jari.py bersih; sleep 1; coba3 sesudah-dibersihkan
-python3 /tmp/g/jari.py tinggal; sleep 1; coba3 tertinggal-lagi; "$A" shell sync; "$A" reboot; sleep 20; for i in $(seq 80); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 40; coba3 sesudah-mulai-ulang; "$A" emu kill; sleep 5; exit 0
+rekam() { timeout 6 "$A" shell getevent -l $D0 > "$H/r.txt" & sleep 1; "$@" 2>&1 | tail -3; sleep 5; echo "   peristiwa: $(grep -oE "(MT_SLOT|TRACKING_ID) +[0-9a-f]+" "$H/r.txt" | sed -E 's/TRACKING_ID/ID/; s/MT_SLOT/SLOT/; s/ +0*([0-9a-f])/=\1/' | tr '\n' ' ' | cut -c1-400)"; }
+satu3() { siapkan Phone; tikus; hasil "$1"; sisa; }
+"$A" emu rotate; sleep 8; satu3 sehat-tegak
+for c in bersih daya putar; do python3 /tmp/g/jari.py tinggal; sleep 1; satu3 tertinggal-$c
+  case $c in bersih) rekam python3 /tmp/g/jari.py bersih;; daya) "$A" shell input keyevent 223; sleep 3; "$A" shell input keyevent 224; sleep 2; "$A" shell wm dismiss-keyguard;; putar) "$A" shell input keyevent 3;; esac; sleep 2; satu3 sesudah-$c; done
+henti; mulai2 a; satu3 lanjut; rekam python3 /tmp/g/jari.py bersih; satu3 lanjut-sesudah-bersih
+"$A" shell input keyevent 223; sleep 3; "$A" shell input keyevent 224; sleep 2; "$A" shell wm dismiss-keyguard; satu3 lanjut-sesudah-daya; "$A" emu rotate; sleep 8; satu3 lanjut-diputar
+"$A" emu kill; sleep 5; exit 0
