@@ -10,6 +10,7 @@ Tiga jari ke atas            Aplikasi terakhir (Recents)
 Tiga jari ke bawah           Home
 Tiga jari ke kiri, kanan     Ganti aplikasi
 Tiga jari, ketuk             Back
+Kecepatan gulir dipilih di menu Android Polos > Kecepatan Gulir.
 
 SISTEM
 Esc, Cmd+Backspace           Back
