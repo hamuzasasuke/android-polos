@@ -1,13 +1,13 @@
 {
- "kode": 10,
- "versi": "0.10",
- "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.10/Android-Polos-0.10-Mac-Apple-Silicon.zip",
- "ukuran": 771817,
- "sha256": "723ae4ee991ffb25d0d85f658898c972b78176a0d12877553c6de07a286be24e",
+ "kode": 11,
+ "versi": "0.11",
+ "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.11/Android-Polos-0.11-Mac-Apple-Silicon.zip",
+ "ukuran": 791172,
+ "sha256": "b60f5d1a400f69fb7559699ec456679df10dcfa6007bd5a1d10ebd97c075f7f8",
  "catatan": [
-  "Kamera Mac kini bisa dipakai di Android",
-  "Kunci lokasi: pilih titik di peta, dan Android tetap di sana",
-  "Gulir dua jari empat kali lebih pelan",
-  "Putar layar, tangkapan layar, dan tombol titik tiga diperbaiki"
+  "Gulir dua jari mengikuti jarak jari yang sebenarnya, dengan luncuran asli Android",
+  "Gestur tiga jari bergerak bersama jari, dan bisa dibatalkan di tengah jalan",
+  "Kecepatan Gulir bisa dipilih di menu Android Polos",
+  "Pengaman supaya klik tidak tertahan setelah gestur"
  ]
 }
