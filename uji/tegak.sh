@@ -1,5 +1,5 @@
 #!/bin/bash
-# Klik mouse pada jendela emulator Android 17 sesudah layar diputar. Di Linux dengan KVM dan layar Xvfb.
+# Klik di Android 17 sesudah disimpan dalam posisi tegak lalu dilanjutkan, tanpa dan dengan pembetulan ukuran layar. Linux, KVM, Xvfb.
 set -uo pipefail
 cd "$(dirname "$0")/.."; H="$PWD/hasil-uji"; mkdir -p "$H"; sudo chmod 666 /dev/kvm
 S="$HOME/sdk"; J=google_apis_playstore; I=system-images/android-37.2/$J; B=https://dl.google.com/android/repository; D="$S/avd/polos.avd"; mkdir -p "$S/platforms" "$S/$I" "$D"
@@ -18,7 +18,7 @@ for n in "Compatibility Warnings" "Nested Virtualization"; do w=$(xdotool search
 W=$(xdotool search --name "Android Emulator - " | tail -1); xdotool search --name "" 2>/dev/null | while read w; do n=$(xdotool getwindowname $w 2>/dev/null); [ -n "$n" ] && echo "jendela $w '$n' $(xdotool getwindowgeometry --shell $w | tr '\n' ' ')"; done | sort -u | head -20
 klik() { # nama-aplikasi
   "$A" shell input keyevent 3; sleep 2; "$A" shell cmd statusbar collapse; L=$("$A" shell wm size | tail -1 | tr -d '\r'); R=$("$A" shell dumpsys window displays | grep -oE "mCurrentRotation=ROTATION_[0-9]+" | head -1); U=$("$A" shell dumpsys window displays | grep -oE "cur=[0-9]+x[0-9]+" | head -1 | cut -d= -f2)
-  UW=${U%x*}; UH=${U#*x}; [ "$1" = Phone ] || { "$A" shell input keyevent 284; sleep 4; }
+  UW=${U%x*}; UH=${U#*x}; case $1 in Phone|Gmail|Photos) true;; *) false;; esac || { "$A" shell input keyevent 284; sleep 4; }
   "$A" shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$A" shell cat /sdcard/u.xml > "$H/u-$2.xml"
   P=$(python3 - "$1" "$H/u-$2.xml" <<'X'
 import re,sys
@@ -30,9 +30,30 @@ X
   PX=$((X + $3 * WIDTH / UW)); PY=$((Y + $4 * HEIGHT / UH)); timeout 6 "$A" shell getevent -l > "$H/ge.txt" & sleep 2
   xdotool mousemove $PX $PY; sleep 0.5; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; sleep 5
   echo "== $2 $R $U jendela=${WIDTH}x${HEIGHT}+$X+$Y ikon=$3,$4 klik=$PX,$PY mentah=$(grep -oE "POSITION_[XY] +[0-9a-f]+" "$H/ge.txt" | head -2 | tr '\n' ' ') -> $("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | tr -d '\r')"; "$A" exec-out screencap -p > "$H/a-$2.png"; }
-tutup() { for w in $(xdotool search --name "Nested Virtualization") $(xdotool search --name "Compatibility Warnings"); do xdotool windowunmap $w; done; }; tutup; klik Phone 0-depan; klik Clock 0-daftar
-for n in 1 2 3; do "$A" emu rotate; sleep 8; klik Phone $n-depan; klik Clock $n-daftar; done
-ulang() { "$A" shell input keyevent 3; sleep 2; "$A" shell sync; "$A" emu kill; sleep 25; pkill -9 qemu-system; sleep 2; "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio > "$H/emulator-$1.txt" 2>&1 & sleep 50; W=$(xdotool search --name "Android Emulator - " | tail -1); tutup; grep -iE "snapshot" "$H/emulator-$1.txt" | head -4; }
-ulang a; klik Phone lanjut-tegak; klik Clock lanjut-tegak2; "$A" emu rotate; sleep 8; klik Phone lanjut-datar; "$A" emu rotate; sleep 8; klik Phone lanjut-putar; klik Clock lanjut-putar2
-"$A" shell dumpsys input | grep -iE "Viewport (INTERNAL|EXTERNAL)|orientationAware|SurfaceOrientation|InputDeviceOrientation|AssociatedDisplay" | head -12
-"$A" emu kill; sleep 5; exit 0
+tutup() { for w in $(xdotool search --name "Nested Virtualization") $(xdotool search --name "Compatibility Warnings"); do xdotool windowunmap $w; done; }; tutup
+Q="$S/emulator/qemu/linux-x86_64/qemu-system-x86_64"; export ALAMAT=$(nm "$Q" | grep -m1 _ZN7android12MultiDisplay11getInstanceEv | cut -d' ' -f1); echo "alamat $ALAMAT"
+cat > /tmp/benar.c <<'X'
+#define _GNU_SOURCE
+#include <link.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+static uintptr_t dasar; static int cari(struct dl_phdr_info *i, size_t n, void *d) { if (!dasar && !i->dlpi_name[0]) dasar = i->dlpi_addr; return 1; }
+static void *kerja(void *x) {
+  sleep(4); dl_iterate_phdr(cari, NULL); char *(*ambil)(void) = (void *)(dasar + strtoull(getenv("ALAMAT"), NULL, 16)); uint32_t ll = 0, lt = 0;
+  for (;; usleep(500000)) {
+    char *m = ambil(); if (!m) continue; char *n = *(char **)(m + 0x90); if (!n || n == m + 0x98 || *(uint32_t *)(n + 0x1c)) continue;
+    uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34); if (l != ll || t != lt) { ll = l; lt = t; fprintf(stderr, "BENAR ukuran %ux%u putar=%u kini=%ux%u\n", l, t, *(uint32_t *)(n + 0x44), *(uint32_t *)(n + 0x28), *(uint32_t *)(n + 0x2c)); }
+    if (l == 1200 && t == 1980 && getenv("BETULKAN")) { *(volatile uint64_t *)(n + 0x30) = 1980ull | 1200ull << 32; fprintf(stderr, "BENAR dibetulkan\n"); }
+  }
+}
+__attribute__((constructor)) static void mulai(void) { char p[500] = {0}; if (readlink("/proc/self/exe", p, 499) > 0 && strstr(p, "qemu-system-x86_64")) { pthread_t t; pthread_create(&t, NULL, kerja, NULL); } }
+X
+gcc -shared -fPIC -o /tmp/benar.so /tmp/benar.c -lpthread -ldl
+"$A" emu rotate; sleep 8; klik Phone awal-tegak; "$A" shell input keyevent 3; sleep 2; "$A" shell sync; "$A" emu avd snapshot save coba; "$A" emu kill; sleep 20; pkill -9 qemu-system; sleep 3
+lanjut() { LD_PRELOAD=/tmp/benar.so "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio -snapshot coba -no-snapshot-save > "$H/emulator-$1.txt" 2>&1 & sleep 45; W=$(xdotool search --name "Android Emulator - " | tail -1); tutup
+  for p in Phone Gmail Photos; do klik $p $1-tegak-$p; done; "$A" emu rotate; sleep 8; klik Phone $1-datar; "$A" emu rotate; sleep 8; klik Phone $1-tegak-lagi; grep -E "BENAR|loaded snapshot" "$H/emulator-$1.txt"; "$A" emu kill; sleep 12; pkill -9 qemu-system; sleep 3; }
+lanjut tanpa; export BETULKAN=1; lanjut dengan; exit 0
