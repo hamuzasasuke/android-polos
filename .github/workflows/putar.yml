@@ -1,7 +1,7 @@
 name: Uji klik sesudah putar
 on:
   push:
-    paths: ['uji/putar.sh', '.github/workflows/putar.yml']
+    paths: ['uji/putar.sh', 'masukan.m', 'uji/tombol.m', '.github/workflows/putar.yml']
 permissions:
   contents: read
 jobs:

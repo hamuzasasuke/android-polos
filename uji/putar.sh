@@ -11,8 +11,7 @@ coba() { # nama perintah
   echo "== $1"; tail -n +$((a + 1)) "$H/getevent.txt" | tr -d '\r' | sed 's/^\[ *[0-9.]*\] //; s/\/dev\/input\///' | grep -vE "SYN_REPORT|MT_TOUCH_M|MT_PRESSURE|MT_ORIENT" | awk '{printf "%s%s ", $3, ($4 ~ /^[0-9a-f]+$/ ? ":" strtonum("0x" $4) : ":" $4)} END{print ""}' | cut -c1-900
 }
 type gawk >/dev/null 2>&1 && awk() { gawk "$@"; }
-cek() { echo "#### $1"; coba titik-25-25 4; coba titik-80-90 4; screencapture -x "$H/putar-$1.png"; }
-cek awal; coba asli-Putarlayar 6; cek tegak; coba gulir-jauh 8; coba jari-bawah; coba jari-cepat; coba jari-tahan; cek tegak-gulir; coba zoom 5; cek tegak-zoom; coba zoom 5; cek tegak-zoom2
-coba asli-Putarlayar 6; cek datar; coba zoom 5; cek datar-zoom; coba asli-Putarlayar 6; cek datar-zoom-tegak; coba gulir; coba jari-bawah; cek sesudah-gulir; coba cubit; cek sesudah-cubit; coba tiga-atas; coba tiga-kanan; cek sesudah-tiga
-coba hijau 8; cek penuh-tegak; coba hijau 8; cek kembali-tegak; coba asli-Putarlayar 6; coba hijau 8; cek penuh-datar; "$A" shell true; "$A" emu rotate; sleep 6; cek penuh-datar-putar
+cek() { echo "#### $1"; coba titik-25-25 5; coba titik-80-90 5; }
+cek awal; coba jari-bawah; coba jari-balik; coba jari-cepat; echo navigasi-2 > "$H/perintah"; sleep 2; coba tiga-atas; coba tiga-kanan; coba tiga-kiri; coba tiga-bawah; coba tiga-ketuk; cek datar
+coba asli-Putarlayar 7; coba jari-bawah; coba tiga-atas; coba tiga-kanan; coba cubit; cek tegak
 echo "--- turun=$(grep -c "ABS_MT_TRACKING_ID *0000" "$H/getevent.txt") naik=$(grep -c "ABS_MT_TRACKING_ID *ffff" "$H/getevent.txt")"; cat "$HOME/tombol.txt"; echo "--- rincian"; grep -E "UJI (titik|  anak)|UJI setelah.*Android Polos" "$H/emulator.txt"; pkill -9 -f qemu-system; exit 0

@@ -211,6 +211,7 @@ static double kini(void) { return NSProcessInfo.processInfo.systemUptime; }
 static BOOL menggulir, mencubit, mentah, terbalik; static NSPoint jari; static int idJari = 101, sumbu; static NSTimer *akhirRoda;
 static NSPoint pusat; static CGFloat renggang, renggangAwal; static BOOL cubitBaru;
 static double waktuMentah = -1, luncurSampai = -1; static int jariMentah; static CGFloat halusX, halusY; static NSPoint laju;
+static NSPoint kumpul;                                                              // gerakan sejak dua jari diletakkan, mm
 static int menahan; static double waktuTahan;                                       // 1: menghentikan luncuran, 2: sudah digeser sedikit
 static BOOL animasi;
 
@@ -307,7 +308,9 @@ static BOOL gulir(NSEvent *e, NSWindow *w) {
     if (dx == 0 && dy == 0) return YES;
     if (!menggulir) {
       if (ada && jariMentah < 2) return YES;                                       // satu jari sudah diangkat
-      skala = titikPerMm(w) * kecepatan(); terbalik = !e.isDirectionInvertedFromDevice; mentah = ada;
+      skala = titikPerMm(w) * kecepatan(); mentah = ada;
+      // Arah gulir mengikuti pilihan Natural scrolling: dicocokkan langsung antara gerakan jari dan angka dari macOS.
+      CGFloat cocok = kumpul.x * dx + kumpul.y * dy; terbalik = hypot(kumpul.x, kumpul.y) > 0.15 ? cocok < 0 : !e.isDirectionInvertedFromDevice;
       mulaiUsap(w, e, dx, dy);
       static BOOL sudahCatat; if (!sudahCatat) { sudahCatat = YES; catat([NSString stringWithFormat:@"gulir: %@, %.1f titik per mm", ada ? @"gerakan jari langsung" : @"angka dari macOS", skala]); }
     }
@@ -354,7 +357,7 @@ void menuKonteks(NSPoint p) {
 // ---------- tiga jari
 // Usapan ke atas dan ke samping diteruskan sebagai usapan dari tepi bawah layar, sehingga Android ikut bergerak bersama jari.
 static int jumlah, paling, sumber, arah; static NSPoint asal; static double waktuAsal, lebarMm = 130, tinggiMm = 80; static BOOL bergerak;
-static int navigasi = -1; static NSPoint ujung, mulaiUjung; static CGFloat tempuh;
+int navigasi = -1; static NSPoint ujung, mulaiUjung; static CGFloat tempuh;
 enum { ARAH_BELUM = 0, ARAH_ATAS, ARAH_SAMPING, ARAH_SELESAI };
 BOOL tigaJariAktif(void) { return paling >= 3 && jumlah > 0; }
 static void bacaNavigasi(void) {  // 2: navigasi gestur, bawaan Android 17
@@ -444,7 +447,8 @@ void bingkaiJari(int dari, const JariMm *j, int n, double t) {
     if (n < 2) {
       if (mentah) gulirSelesai();
       if (n == 0) { cubitSelesai(); lepasTahan(); }                                // pengaman: tidak ada jari yang tertinggal di layar
-    } else if (n == 2 && sama == 2) usapMentah(x / 2, y / 2, t - tLama);
+    } else if (n == 2 && sama == 2) { kumpul.x += x / 2; kumpul.y += y / 2; } else kumpul = NSZeroPoint;
+    if (n == 2 && sama == 2) usapMentah(x / 2, y / 2, t - tLama);
     memcpy(lama, j, sizeof(JariMm) * n); nLama = n; tLama = t; dariLama = dari;
   }
 }
@@ -520,6 +524,10 @@ void pasangMasukan(void) {
       case NSEventTypeLeftMouseDown:
         // Jari virtual yang masih menempel membuat Android mengabaikan semua klik, jadi semuanya diangkat dulu.
         if (menggulir || mencubit || menahan) { catat([NSString stringWithFormat:@"klik: jari virtual masih menempel (gulir=%d cubit=%d tahan=%d), diangkat", menggulir, mencubit, menahan]); gulirSelesai(); cubitSelesai(); lepasTahan(); }
+        if (diAndroid(e, w)) {                                                     // beberapa klik pertama pada tiap ukuran jendela dicatat, untuk mencari sebab bila klik tidak sampai
+          static NSSize u; static int n; NSRect l = layar(w); if (!NSEqualSizes(u, l.size)) { u = l.size; n = 0; }
+          if (n++ < 4) { NSPoint p = letak(e, w), q = e.locationInWindow; catat([NSString stringWithFormat:@"klik: %.0f,%.0f dari %.0fx%.0f, di jendela %.0f,%.0f, kunci=%d, tombol=%lx, skala=%.1f", p.x, p.y, l.size.width, l.size.height, q.x, q.y, w.keyWindow, (unsigned long)(e.modifierFlags >> 16), w.backingScaleFactor]); }
+        }
         if (tidur) { tidur = NO; perintah(@"input keyevent 224"); return nil; } return e;
       default: break;
     }

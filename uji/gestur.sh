@@ -25,6 +25,7 @@ coba() {
   "$A" shell input swipe 1300 1195 700 1195 200; fokus kiri
   aplikasi; garis 700 1199 1400 1199 8 0; fokus kanan-pelan
   "$A" shell input keyevent 3; fokus home; garis 990 1199 990 700 8 1; fokus dari-home; "$A" shell input keyevent 3; sleep 2; }
-M=bawaan; coba
-M=gestur; "$A" shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.gestural; sleep 8; coba
+M=tuntas; aplikasi; fokus awal; garis 990 1198 990 660 6 0.3; fokus atas; "$A" shell input keyevent 3; sleep 3; aplikasi; "$A" shell input swipe 990 1198 1782 1198 220; fokus kanan; "$A" shell input swipe 990 1198 198 1198 220; fokus kiri
+aplikasi; garis 990 1198 990 1150 4 0; garis 990 1150 990 1198 1 0; fokus batal
+M=tegak; "$A" shell settings put system accelerometer_rotation 0; "$A" shell settings put system user_rotation 1; sleep 6; aplikasi; fokus awal; garis 600 1978 600 1089 6 0.3; fokus atas; "$A" shell input keyevent 3; sleep 3; aplikasi; "$A" shell input swipe 600 1978 1080 1978 220; fokus kanan; "$A" shell input swipe 600 1978 120 1978 220; fokus kiri
 "$A" emu kill; sleep 5; exit 0

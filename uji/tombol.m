@@ -98,11 +98,11 @@ __attribute__((constructor)) static void mulai(void) {
       if ([s hasPrefix:@"jari-"]) {  // jari-bawah, jari-cepat, jari-tahan: dua jari dalam milimeter bersama peristiwa gulir macOS
         typedef struct { int id; double x, y; } J; void (*f)(int, const J *, int, double) = dlsym(RTLD_DEFAULT, "bingkaiJari");
         NSPoint l = [w convertPointToScreen:NSMakePoint(NSMidX(w.contentView.frame), NSMidY(w.contentView.frame))]; CGPoint g = CGPointMake(l.x, NSMaxY(NSScreen.screens.firstObject.frame) - l.y); CGWarpMouseCursorPosition(g);
-        BOOL cepat = [s hasSuffix:@"cepat"], diam = [s hasSuffix:@"tahan"]; int n = cepat ? 12 : 60; double langkah = diam ? 0 : cepat ? 2.5 : 0.5;  // mm per 10 ms
+        BOOL balik = [s hasSuffix:@"balik"]; BOOL cepat = [s hasSuffix:@"cepat"], diam = [s hasSuffix:@"tahan"]; int n = cepat ? 12 : 60; double langkah = diam ? 0 : cepat ? 2.5 : 0.5;  // mm per 10 ms
         void (^roda)(int, int) = ^(int fase, int d) { CGEventRef e = CGEventCreateScrollWheelEvent2(NULL, kCGScrollEventUnitPixel, 2, d, 0, 0); CGEventSetIntegerValueField(e, kCGScrollWheelEventIsContinuous, 1); CGEventSetIntegerValueField(e, kCGScrollWheelEventScrollPhase, fase); CGEventSetLocation(e, g); CGEventPost(kCGHIDEventTap, e); CFRelease(e); };
         for (int i = 0; i <= n; i++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((0.5 + i * 0.01) * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
           J j[2] = { {1, 50, 60 - i * langkah}, {2, 70, 60 - i * langkah} }; f(9, j, i == n ? 0 : 2, 100 + i * 0.01);
-          if (i == 0) roda(diam ? 128 : 1, diam ? 0 : -8); else if (i < n && !diam) roda(2, -8); else if (i == n) roda(diam ? 8 : 4, 0);
+          if (i == 0) roda(diam ? 128 : 1, 0); else if (i < n && !diam) roda(2, balik ? 8 : -8); else if (i == n) roda(diam ? 8 : 4, 0);
         });
       }
       if ([s isEqual:@"cubit"]) {
@@ -110,6 +110,7 @@ __attribute__((constructor)) static void mulai(void) {
         NSRect r = w.contentView.bounds; a(r, NSMakePoint(NSMidX(r), NSMidY(r)));
         for (int i = 0; i < 12; i++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (i + 1) * 40 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ b(r, 0.06); if (i == 11) c(); });
       }
+      if ([s isEqual:@"navigasi-2"]) { int *v = dlsym(RTLD_DEFAULT, "navigasi"); if (v) *v = 2; }
       if ([s hasPrefix:@"tiga-"]) {  // tiga-atas, tiga-bawah, tiga-kiri, tiga-kanan, tiga-ketuk
         void (*f)(int, int, NSPoint, double) = dlsym(RTLD_DEFAULT, "bingkaiTrackpad");
         CGFloat x = [s hasSuffix:@"kanan"] ? 0.02 : [s hasSuffix:@"kiri"] ? -0.02 : 0, y = [s hasSuffix:@"atas"] ? 0.02 : [s hasSuffix:@"bawah"] ? -0.02 : 0; double t0 = NSProcessInfo.processInfo.systemUptime;
