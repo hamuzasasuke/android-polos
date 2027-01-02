@@ -139,11 +139,19 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     m.addItem(withTitle: "Kembali ke Android Sebelumnya", action: #selector(kembaliManual), keyEquivalent: "").target = self
     m.delegate = self
     m.addItem(withTitle: "Daftar Pintasan dan Gestur", action: #selector(daftarPintasan), keyEquivalent: "").target = self
+    let g = NSMenu(); g.delegate = self
+    for (n, k) in [("Pelan", "0.8"), ("Normal", "1.3"), ("Cepat", "2"), ("Sangat Cepat", "3")] {
+      let i = g.addItem(withTitle: n, action: #selector(pilihGulir(_:)), keyEquivalent: ""); i.target = self; i.representedObject = k
+    }
+    m.addItem(withTitle: "Kecepatan Gulir", action: nil, keyEquivalent: "").submenu = g
     m.addItem(withTitle: "Pengaturan Trackpad", action: #selector(pengaturanTrackpad), keyEquivalent: "").target = self
     m.addItem(.separator())
     m.addItem(withTitle: "Versi \(versi)", action: nil, keyEquivalent: "")
     s.menu = m; ikonMenu = s
   }
+
+  var kecepatanGulir: String { (try? String(contentsOfFile: root + "/gulir.txt", encoding: .utf8)) ?? "1.3" }
+  @objc func pilihGulir(_ i: NSMenuItem) { try? (i.representedObject as? String)?.write(toFile: root + "/gulir.txt", atomically: true, encoding: .utf8) }
 
   // ---------- kamera dan perubahan perangkat
   let lokasi = Lokasi()
@@ -392,6 +400,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   var cadangan: String { avd + "/polos-cadangan.avd" }
   func menuNeedsUpdate(_ m: NSMenu) {
     for i in m.items {
+      if let k = i.representedObject as? String { i.state = k == kecepatanGulir ? .on : .off }
       if i.action == #selector(naikManual) { i.isHidden = !generasiLama }
       if i.action == #selector(kembaliManual) { i.isHidden = generasiLama || !fm.fileExists(atPath: cadangan) }
     }

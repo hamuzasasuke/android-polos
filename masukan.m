@@ -1,6 +1,6 @@
 // Keyboard dan trackpad ala Samsung Book Cover Keyboard, dimuat bersama jendela.m ke proses emulator.
 // Keyboard: kode tombol dikirim sebagai keyboard fisik; pintasan Cmd dijalankan lewat satu sesi adb yang selalu terbuka.
-// Trackpad: gulir dan cubit menjadi sentuhan jari sungguhan; gestur tiga jari menjadi Recents, Home, ganti aplikasi, Back.
+// Trackpad: gerakan jari yang sebenarnya diteruskan sebagai sentuhan, termasuk gestur tiga jari yang diikuti Android.
 #import "masukan.h"
 #import <dlfcn.h>
 #import <mach-o/dyld.h>
@@ -199,17 +199,41 @@ static BOOL tombol(NSEvent *e) {
 }
 
 // ---------- gulir dan cubit
-static const CGFloat KepekaanGulir = 0.25;  // jarak gulir dibanding gerakan jari di trackpad
+// Jarak gulir diambil dari gerakan jari yang sebenarnya dalam milimeter, bukan angka gulir macOS yang sudah dipercepat.
+// Android lalu menghitung luncurannya sendiri dari kecepatan jari saat diangkat, persis seperti layar sentuh.
 static NSRect layar(NSWindow *w) { return w.contentView.bounds; }
 static NSPoint letak(NSEvent *e, NSWindow *w) {
   NSPoint p = [w.contentView convertPoint:[w convertPointFromScreen:NSEvent.mouseLocation] fromView:nil];
   if (!w.contentView.isFlipped) p.y = NSHeight(layar(w)) - p.y;
   return p;
 }
-static BOOL menggulir, mencubit; static NSPoint jari; static int idJari = 101; static NSTimer *akhirRoda;
-static NSPoint pusat; static CGFloat renggang;
+static double kini(void) { return NSProcessInfo.processInfo.systemUptime; }
+static BOOL menggulir, mencubit, mentah, terbalik; static NSPoint jari; static int idJari = 101, sumbu; static NSTimer *akhirRoda;
+static NSPoint pusat; static CGFloat renggang, renggangAwal; static BOOL cubitBaru;
+static double waktuMentah = -1, luncurSampai = -1; static int jariMentah; static CGFloat halusX, halusY; static NSPoint laju;
+static NSPoint kumpul;                                                              // gerakan sejak dua jari diletakkan, mm
+static int menahan; static double waktuTahan;                                       // 1: menghentikan luncuran, 2: sudah digeser sedikit
+static BOOL animasi;
 
-void gulirMulai(NSPoint p) { if (menggulir) return; menggulir = YES; jari = p; sentuh(SENTUH_MULAI, idJari, jari); }
+// Sisi pendek layar Android selalu 800 dp. Android mengabaikan 8 dp pertama dari setiap usapan.
+static CGFloat satuDp(NSRect l) { return MIN(NSWidth(l), NSHeight(l)) / 800; }
+static CGFloat ambang(NSRect l) { return 8 * satuDp(l) + 1; }
+static CGFloat titikPerMm(NSWindow *w) {
+  NSScreen *s = w.screen ?: NSScreen.mainScreen; CGSize mm = CGDisplayScreenSize([s.deviceDescription[@"NSScreenNumber"] unsignedIntValue]);
+  return mm.width > 50 ? MIN(MAX(NSWidth(s.frame) / mm.width, 3.5), 6.5) : 5;
+}
+static CGFloat kecepatan(void) {  // dipilih di menu Kecepatan Gulir
+  NSString *f = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"].stringByDeletingLastPathComponent stringByAppendingPathComponent:@"gulir.txt"];
+  double k = f ? [NSString stringWithContentsOfFile:f encoding:NSUTF8StringEncoding error:nil].doubleValue : 0;
+  return k >= 0.2 && k <= 5 ? k : 1.3;
+}
+static CGFloat skala = 6.5;
+// Usapan tidak dimulai di tepi, supaya tidak terbaca sebagai gestur sistem (Back di kiri dan kanan, bilah di bawah, panel di atas).
+static NSPoint aman(NSRect l, NSPoint p) {
+  CGFloat d = satuDp(l); return NSMakePoint(MIN(MAX(p.x, 40 * d), NSWidth(l) - 40 * d), MIN(MAX(p.y, 40 * d), NSHeight(l) - 56 * d));
+}
+
+void gulirMulai(NSPoint p) { if (menggulir) return; menggulir = YES; jari = p; laju = NSZeroPoint; sentuh(SENTUH_MULAI, idJari, jari); }
 void gulirGerak(NSRect l, CGFloat dx, CGFloat dy) {
   if (!menggulir) return;
   const CGFloat tepi = 24;
@@ -224,101 +248,235 @@ void gulirGerak(NSRect l, CGFloat dx, CGFloat dy) {
     idJari = baru; jari = a;
     return;
   }
-  jari = b; sentuh(SENTUH_GERAK, idJari, jari);
+  BOOL pindah = lround(b.x) != lround(jari.x) || lround(b.y) != lround(jari.y);
+  jari = b; if (pindah) sentuh(SENTUH_GERAK, idJari, jari);
 }
-void gulirSelesai(void) { if (menggulir) { menggulir = NO; sentuh(SENTUH_SELESAI, idJari, jari); } }
+void gulirSelesai(void) {
+  if (!menggulir) return;
+  menggulir = mentah = NO; sentuh(SENTUH_SELESAI, idJari, jari);
+  // Perkiraan lama luncuran Android untuk kecepatan ini, supaya dua jari yang diletakkan lagi bisa menghentikannya.
+  NSWindow *w = jendelaAndroid(); double v = hypot(laju.x, laju.y) / (w ? satuDp(layar(w)) : 1);
+  luncurSampai = v > 150 ? kini() + 0.8 * exp(log(0.35 * v / 778) / 1.358) : -1;
+}
+// Dua jari diletakkan saat isi masih meluncur: luncuran berhenti, seperti menyentuh layar. Geseran kecil mencegahnya terbaca sebagai ketukan.
+static void geserTahan(void) {
+  NSWindow *w = jendelaAndroid(); if (menahan != 1 || !w) return;
+  menahan = 2; jari.y += ambang(layar(w)); sentuh(SENTUH_GERAK, idJari, jari);
+}
+static void tahan(NSPoint p) {
+  if (menahan || menggulir || mencubit || animasi) return;
+  menahan = 1; waktuTahan = kini(); double ini = waktuTahan; luncurSampai = -1; jari = p; sentuh(SENTUH_MULAI, idJari, jari);
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ if (waktuTahan == ini) geserTahan(); });
+}
+static void lepasTahan(void) {
+  if (!menahan) return;
+  geserTahan(); menahan = 0; int id = idJari; NSPoint p = jari; idJari = id == 101 ? 102 : 101;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 80 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ sentuh(SENTUH_SELESAI, id, p); });
+}
+// Jari yang bergerak hampir lurus dikunci ke satu arah, supaya gulir ke bawah tidak ikut bergeser ke samping.
+static void kunciArah(CGFloat *dx, CGFloat *dy) {
+  halusX = halusX * 0.8 + fabs(*dx) * 0.2; halusY = halusY * 0.8 + fabs(*dy) * 0.2;
+  if (sumbu == 1 && halusX > halusY * 0.7 && halusX > 0.05) sumbu = 0;
+  if (sumbu == 2 && halusY > halusX * 0.7 && halusY > 0.05) sumbu = 0;
+  if (sumbu == 1) *dx = 0; else if (sumbu == 2) *dy = 0;
+}
+static void mulaiUsap(NSWindow *w, NSEvent *e, CGFloat dx, CGFloat dy) {
+  NSRect l = layar(w); CGFloat t = ambang(l); BOOL datar = fabs(dx) > fabs(dy);
+  CGFloat besar = datar ? fabs(dx) : fabs(dy), kecil = datar ? fabs(dy) : fabs(dx);
+  sumbu = besar >= kecil * 2 ? (datar ? 2 : 1) : 0; halusX = halusY = 0; if (datar) halusX = 0.3; else halusY = 0.3;
+  if (menahan) { int m = menahan; menahan = 0; menggulir = YES; laju = NSZeroPoint; if (m == 2 && !datar) return; }
+  else gulirMulai(aman(l, letak(e, w)));
+  // Jarak yang diabaikan Android dilewati sekaligus, supaya gulir pelan pun langsung terasa.
+  gulirGerak(l, datar ? copysign(t, dx) : 0, datar ? 0 : copysign(t, dy));
+}
 
 static BOOL gulir(NSEvent *e, NSWindow *w) {
-  if (mencubit || tigaJariAktif()) { gulirSelesai(); return YES; }
+  if (mencubit || animasi || tigaJariAktif()) { gulirSelesai(); lepasTahan(); return YES; }
   if (e.momentumPhase != NSEventPhaseNone) return YES;                             // luncuran dihitung Android sendiri
+  CGFloat dx = e.scrollingDeltaX, dy = e.scrollingDeltaY;
   if (e.phase == NSEventPhaseNone) {                                               // roda mouse biasa
     CGFloat s = e.hasPreciseScrollingDeltas ? 1 : 24;
-    if (!menggulir) gulirMulai(letak(e, w));
-    gulirGerak(layar(w), e.scrollingDeltaX * s, e.scrollingDeltaY * s);
+    if (!menggulir) gulirMulai(aman(layar(w), letak(e, w)));
+    gulirGerak(layar(w), dx * s, dy * s);
     [akhirRoda invalidate];
     akhirRoda = [NSTimer scheduledTimerWithTimeInterval:0.12 repeats:NO block:^(NSTimer *t) { gulirSelesai(); }];
     return YES;
   }
+  if (e.phase & NSEventPhaseMayBegin) { if (kini() < luncurSampai) tahan(aman(layar(w), letak(e, w))); return YES; }
   if (e.phase & (NSEventPhaseBegan | NSEventPhaseChanged)) {
-    if (e.scrollingDeltaX == 0 && e.scrollingDeltaY == 0) return YES;
-    CGFloat dx = e.scrollingDeltaX * KepekaanGulir, dy = e.scrollingDeltaY * KepekaanGulir;
+    BOOL ada = kini() - waktuMentah < 0.15;
+    if (dx == 0 && dy == 0) return YES;
     if (!menggulir) {
-      gulirMulai(letak(e, w));
-      // Android mengabaikan 8 dp pertama. Jarak itu dilewati sekaligus, supaya gulir pelan tetap langsung terasa.
-      if (fabs(e.scrollingDeltaX) > fabs(e.scrollingDeltaY)) dx += copysign(9, dx); else dy += copysign(9, dy);
+      if (ada && jariMentah < 2) return YES;                                       // satu jari sudah diangkat
+      skala = titikPerMm(w) * kecepatan(); mentah = ada;
+      // Arah gulir mengikuti pilihan Natural scrolling: dicocokkan langsung antara gerakan jari dan angka dari macOS.
+      CGFloat cocok = kumpul.x * dx + kumpul.y * dy; terbalik = hypot(kumpul.x, kumpul.y) > 0.15 ? cocok < 0 : !e.isDirectionInvertedFromDevice;
+      mulaiUsap(w, e, dx, dy);
+      static BOOL sudahCatat; if (!sudahCatat) { sudahCatat = YES; catat([NSString stringWithFormat:@"gulir: %@, %.1f titik per mm", ada ? @"gerakan jari langsung" : @"angka dari macOS", skala]); }
     }
-    gulirGerak(layar(w), dx, dy);
-  } else if (e.phase & (NSEventPhaseEnded | NSEventPhaseCancelled)) gulirSelesai();
+    if (!mentah) { CGFloat k = 0.4 * kecepatan(); dx *= k; dy *= k; kunciArah(&dx, &dy); gulirGerak(layar(w), dx, dy); }
+  } else if (e.phase & (NSEventPhaseEnded | NSEventPhaseCancelled)) { gulirSelesai(); lepasTahan(); }
   return YES;
 }
+// dx, dy: pergeseran jari dalam milimeter sejak bingkai sebelumnya, y ke bawah. dt dalam detik.
+static void usapMentah(CGFloat dx, CGFloat dy, double dt) {
+  NSWindow *w = jendelaAndroid(); if (!w || !menggulir || !mentah) return;
+  kunciArah(&dx, &dy); CGFloat k = terbalik ? -skala : skala; dx *= k; dy *= k;
+  if (dt > 0.001 && dt < 0.1) { laju.x = laju.x * 0.6 + dx / dt * 0.4; laju.y = laju.y * 0.6 + dy / dt * 0.4; }
+  gulirGerak(layar(w), dx, dy);
+}
+
 static void dua(int jenis) { sentuhBanyak(jenis, 103, NSMakePoint(pusat.x - renggang, pusat.y), YES); sentuh(jenis, 104, NSMakePoint(pusat.x + renggang, pusat.y)); }
 void cubitMulai(NSRect l, NSPoint p) {
-  if (mencubit) return;
-  gulirSelesai(); mencubit = YES; renggang = MIN(NSWidth(l), NSHeight(l)) * 0.14;
+  if (mencubit || animasi) return;
+  gulirSelesai(); lepasTahan(); mencubit = cubitBaru = YES; renggangAwal = renggang = MIN(NSWidth(l), NSHeight(l)) * 0.14;
   pusat = NSMakePoint(MIN(MAX(p.x, renggang + 30), NSWidth(l) - renggang - 30), MIN(MAX(p.y, 30), NSHeight(l) - 30)); dua(SENTUH_MULAI);
 }
 void cubitGerak(NSRect l, CGFloat m) {
-  if (!mencubit) return;
-  CGFloat batas = MIN(pusat.x, NSWidth(l) - pusat.x) - 8;
-  renggang = MIN(MAX(renggang * (1 + m), 16), batas); dua(SENTUH_GERAK);
+  if (!mencubit || m == 0) return;
+  CGFloat r = renggang * (1 + m);
+  if (cubitBaru) { cubitBaru = NO; r += copysign(ambang(l), m); }                  // jarak yang diabaikan Android
+  if (r < 14 || r > MIN(pusat.x, NSWidth(l) - pusat.x) - 8) {                      // ruangnya habis: kedua jari diletakkan ulang
+    dua(SENTUH_SELESAI); renggang = m > 0 ? renggangAwal * 0.5 : renggangAwal; cubitBaru = YES; dua(SENTUH_MULAI); return;
+  }
+  renggang = r; dua(SENTUH_GERAK);
 }
 void cubitSelesai(void) { if (mencubit) { mencubit = NO; dua(SENTUH_SELESAI); } }
 static BOOL cubit(NSEvent *e, NSWindow *w) {
-  if (tigaJariAktif()) return YES;
+  if ((e.phase & (NSEventPhaseEnded | NSEventPhaseCancelled)) || tigaJariAktif()) { cubitSelesai(); return YES; }
   if (e.phase & NSEventPhaseBegan) cubitMulai(layar(w), letak(e, w));
-  if (e.phase & (NSEventPhaseBegan | NSEventPhaseChanged)) cubitGerak(layar(w), e.magnification);
-  if (e.phase & (NSEventPhaseEnded | NSEventPhaseCancelled)) cubitSelesai();
+  cubitGerak(layar(w), e.magnification);
   return YES;
 }
 // Ketuk dua jari: menu konteks. Di Android sentuh, menu konteks muncul lewat tekan lama.
 void menuKonteks(NSPoint p) {
-  sentuh(SENTUH_MULAI, 105, p);
+  lepasTahan(); sentuh(SENTUH_MULAI, 105, p);
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 650 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ sentuh(SENTUH_SELESAI, 105, p); });
 }
 
 // ---------- tiga jari
-static int jumlah, paling; static NSPoint asal, kini; static double waktuAsal, terakhirTiga; static BOOL sudah; static int sumber;
+// Usapan ke atas dan ke samping diteruskan sebagai usapan dari tepi bawah layar, sehingga Android ikut bergerak bersama jari.
+static int jumlah, paling, sumber, arah; static NSPoint asal; static double waktuAsal, lebarMm = 130, tinggiMm = 80; static BOOL bergerak;
+int navigasi = -1; static NSPoint ujung, mulaiUjung; static CGFloat tempuh;
+enum { ARAH_BELUM = 0, ARAH_ATAS, ARAH_SAMPING, ARAH_SELESAI };
 BOOL tigaJariAktif(void) { return paling >= 3 && jumlah > 0; }
+static void bacaNavigasi(void) {  // 2: navigasi gestur, bawaan Android 17
+  NSString *adb = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"] stringByAppendingPathComponent:@"platform-tools/adb"]; if (!adb) return;
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+    NSTask *t = [NSTask new]; NSPipe *p = [NSPipe pipe]; NSMutableDictionary *e = NSProcessInfo.processInfo.environment.mutableCopy; [e removeObjectForKey:@"DYLD_INSERT_LIBRARIES"];
+    t.executableURL = [NSURL fileURLWithPath:adb]; t.arguments = @[ @"-s", Serial, @"shell", @"settings get secure navigation_mode" ]; t.environment = e;
+    t.standardInput = NSFileHandle.fileHandleWithNullDevice; t.standardError = NSFileHandle.fileHandleWithNullDevice; t.standardOutput = p;
+    if (![t launchAndReturnError:nil]) return;
+    NSString *s = [[NSString alloc] initWithData:[p.fileHandleForReading readDataToEndOfFile] encoding:NSUTF8StringEncoding];
+    if (s.length && isdigit([s characterAtIndex:0])) { int n = s.intValue; dispatch_async(dispatch_get_main_queue(), ^{ navigasi = n; }); }
+  });
+}
 static void gantiAplikasi(BOOL mundur) {
   if (mundur) kirimKode(42, YES);
   kirimKode(56, YES); ketuk(15);
   dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 320 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ kirimKode(56, NO); if (mundur) kirimKode(42, NO); });
 }
+// Menyelesaikan gerakan jari virtual dengan halus, diam sebentar bila perlu, lalu mengangkatnya.
+static void tuntaskan(NSPoint ke, double lama, double diam) {
+  animasi = YES; NSPoint dari = ujung; double t0 = kini();
+  dispatch_source_t s = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
+  dispatch_source_set_timer(s, DISPATCH_TIME_NOW, 8 * NSEC_PER_MSEC, NSEC_PER_MSEC);
+  dispatch_source_set_event_handler(s, ^{
+    double b = MIN(1, (kini() - t0) / lama), h = diam > 0 ? 1 - (1 - b) * (1 - b) : b;
+    NSPoint p = NSMakePoint(dari.x + (ke.x - dari.x) * h, dari.y + (ke.y - dari.y) * h);
+    if (b < 1 || !NSEqualPoints(ujung, p)) { ujung = p; sentuh(SENTUH_GERAK, 106, p); }
+    if (b >= 1 && kini() - t0 >= lama + diam) { dispatch_source_cancel(s); sentuh(SENTUH_SELESAI, 106, ujung); animasi = NO; }
+  });
+  dispatch_resume(s);
+}
+static void selesaiTiga(void) {
+  NSWindow *w = jendelaAndroid(); int a = arah; arah = ARAH_SELESAI;
+  if (!w || (a != ARAH_ATAS && a != ARAH_SAMPING)) return;
+  NSRect l = layar(w); BOOL jadi = fabs(tempuh) >= 9;
+  catat([NSString stringWithFormat:@"tiga jari: %@ %.0f mm%@", a == ARAH_ATAS ? @"atas" : tempuh > 0 ? @"kanan" : @"kiri", fabs(tempuh), jadi ? @"" : @", dibatalkan"]);
+  if (!jadi) tuntaskan(mulaiUjung, 0.12, 0.08);
+  else if (a == ARAH_ATAS) tuntaskan(NSMakePoint(ujung.x, MIN(ujung.y, NSHeight(l) * 0.55)), 0.14, 0.3);
+  else { CGFloat x = mulaiUjung.x + copysign(NSWidth(l) * 0.4, tempuh); tuntaskan(NSMakePoint(tempuh > 0 ? MAX(x, ujung.x + 40) : MIN(x, ujung.x - 40), ujung.y), 0.1, 0); }
+}
 // n = jumlah jari, p = titik tengah (0..1, y ke atas). Dipanggil untuk setiap bingkai trackpad.
 void bingkaiTrackpad(int dari, int n, NSPoint p, double t) {
   if (n >= 3 && !sumber) sumber = dari;
   if (sumber && dari != sumber) return;
+  NSPoint mm = NSMakePoint(p.x * lebarMm, p.y * tinggiMm);
   if (n != jumlah) {
-    if (jumlah == 0) { paling = 0; sudah = NO; waktuAsal = t; }
-    if (n > jumlah || n >= 3) { asal = p; kini = p; }
+    if (jumlah == 0) { paling = 0; arah = ARAH_BELUM; bergerak = NO; waktuAsal = t; }
+    if (jumlah == 3 && n < 3 && paling == 3) selesaiTiga();
+    if (n > jumlah) asal = mm;
     jumlah = n; paling = MAX(paling, n);
-    if (n == 3) { terakhirTiga = t; gulirSelesai(); cubitSelesai(); }
-    if (n == 0 && paling == 3 && !sudah && t - waktuAsal < 0.35) { catat(@"tiga jari: ketuk, Back"); ketuk(158); }
+    if (n == 3) { gulirSelesai(); cubitSelesai(); lepasTahan(); }
+    if (n > 3 && (arah == ARAH_ATAS || arah == ARAH_SAMPING)) { tempuh = 0; selesaiTiga(); }
+    if (n == 0) {
+      if (paling == 3 && !bergerak && t - waktuAsal < 0.35) { catat(@"tiga jari: ketuk, Back"); ketuk(158); }
+      if (paling >= 3) bacaNavigasi();
+    }
     return;
   }
-  if (n != 3 || paling != 3 || sudah) return;
-  kini = p;
-  CGFloat dx = kini.x - asal.x, dy = kini.y - asal.y;
-  if (fabs(dx) > 0.03 || fabs(dy) > 0.04) waktuAsal = -1;                          // bergerak, jadi bukan ketukan
-  if (fabs(dy) >= 0.11 && fabs(dy) > fabs(dx)) { sudah = YES; catat(dy > 0 ? @"tiga jari: atas, Recents" : @"tiga jari: bawah, Home"); ketuk(dy > 0 ? 580 : 102); }
-  else if (fabs(dx) >= 0.09 && fabs(dx) > fabs(dy)) { sudah = YES; catat(dx > 0 ? @"tiga jari: kanan" : @"tiga jari: kiri"); gantiAplikasi(dx > 0); }
+  if (n != 3 || paling != 3 || arah == ARAH_SELESAI) return;
+  CGFloat dx = mm.x - asal.x, dy = mm.y - asal.y; NSWindow *w = jendelaAndroid(); NSRect l = w ? layar(w) : NSZeroRect;
+  if (hypot(dx, dy) > 2) bergerak = YES;
+  if (arah == ARAH_BELUM) {
+    if (hypot(dx, dy) < 3.5 || animasi) return;
+    BOOL tegak = fabs(dy) > fabs(dx);
+    if (tegak && dy < 0) { arah = ARAH_SELESAI; catat(@"tiga jari: bawah, Home"); ketuk(102); return; }
+    if (navigasi != 2 || !w) {                                                     // navigasi tiga tombol: tidak ada gestur yang bisa diikuti
+      if (fabs(tegak ? dy : dx) < 9) return;
+      arah = ARAH_SELESAI; catat(tegak ? @"tiga jari: atas, Recents" : dx > 0 ? @"tiga jari: kanan" : @"tiga jari: kiri"); if (tegak) ketuk(580); else gantiAplikasi(dx > 0); return;
+    }
+    arah = tegak ? ARAH_ATAS : ARAH_SAMPING; asal = mm; dx = dy = 0;
+    mulaiUjung = ujung = NSMakePoint(NSWidth(l) * 0.5, NSHeight(l) - 2); sentuh(SENTUH_MULAI, 106, ujung);
+  }
+  CGFloat k = titikPerMm(w), t0 = ambang(l);
+  if (arah == ARAH_ATAS) { tempuh = MAX(0, dy); ujung.y = MIN(MAX(mulaiUjung.y - tempuh * k * 2 - (tempuh > 0 ? t0 : 0), NSHeight(l) * 0.15), mulaiUjung.y); tempuh += 3.5; }
+  else { tempuh = dx; ujung.x = MIN(MAX(mulaiUjung.x + tempuh * k * 3 + (tempuh ? copysign(t0, tempuh) : 0), 10), NSWidth(l) - 10); tempuh += copysign(3.5, tempuh); }
+  sentuh(SENTUH_GERAK, 106, ujung);
+}
+
+// Semua jari di trackpad pada satu saat, dalam milimeter, y ke bawah.
+void bingkaiJari(int dari, const JariMm *j, int n, double t) {
+  static JariMm lama[16]; static int nLama; static double tLama; static int dariLama;
+  n = MIN(n, 16);
+  if (dari == dariLama || n >= nLama) {
+    CGFloat x = 0, y = 0; int sama = 0;
+    for (int i = 0; i < n; i++) for (int k = 0; k < nLama; k++) if (j[i].id == lama[k].id) { x += j[i].x - lama[k].x; y += j[i].y - lama[k].y; sama++; }
+    jariMentah = n; waktuMentah = kini();
+    if (n < 2) {
+      if (mentah) gulirSelesai();
+      if (n == 0) { cubitSelesai(); lepasTahan(); }                                // pengaman: tidak ada jari yang tertinggal di layar
+    } else if (n == 2 && sama == 2) { kumpul.x += x / 2; kumpul.y += y / 2; } else kumpul = NSZeroPoint;
+    if (n == 2 && sama == 2) usapMentah(x / 2, y / 2, t - tLama);
+    memcpy(lama, j, sizeof(JariMm) * n); nLama = n; tLama = t; dariLama = dari;
+  }
 }
 
 // Sumber 1: bingkai mentah trackpad dari sistem. Sumber 2: NSTouch, bila yang pertama tidak tersedia.
 typedef struct { float x, y; } Titik;
 typedef struct { int bingkai; double waktu; int id, keadaan, x1, x2; Titik letak, laju; float ukuran; int nol; float sudut, besar, kecil; Titik mm, lajuMm; int nol2[2]; float rapat; } JariMT;
 static BOOL perhatikan;
+static int (*ukuranAlat)(void *, int *, int *);
 static int bingkaiMT(void *alat, JariMT *j, int n, double t, int b) {
-  int m = 0; double x = 0, y = 0;
-  for (int i = 0; i < n; i++) if (j[i].keadaan >= 3 && j[i].keadaan <= 5) { m++; x += j[i].letak.x; y += j[i].letak.y; }
-  NSPoint p = m ? NSMakePoint(x / m, y / m) : NSZeroPoint;
-  dispatch_async(dispatch_get_main_queue(), ^{ if (perhatikan || m == 0) bingkaiTrackpad(1, m, p, t); });
+  int m = 0, lb = 0, tg = 0; double x = 0, y = 0; JariMm d[16];
+  if (ukuranAlat) ukuranAlat(alat, &lb, &tg);                                      // seperseratus milimeter
+  double lm = lb > 3000 && lb < 40000 ? lb / 100.0 : 130, tm = tg > 2000 && tg < 30000 ? tg / 100.0 : 80;
+  for (int i = 0; i < n && m < 16; i++) if (j[i].keadaan >= 3 && j[i].keadaan <= 5) {
+    d[m++] = (JariMm){ j[i].id, j[i].letak.x * lm, (1 - j[i].letak.y) * tm }; x += j[i].letak.x; y += j[i].letak.y;
+  }
+  NSPoint p = m ? NSMakePoint(x / m, y / m) : NSZeroPoint; NSData *s = [NSData dataWithBytes:d length:sizeof(JariMm) * m]; int dari = (int)((uintptr_t)alat >> 4) & 0xffffff;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    if (!perhatikan && m) return;
+    lebarMm = lm; tinggiMm = tm; bingkaiJari(dari, s.bytes, m, t); bingkaiTrackpad(1, m, p, t);
+  });
   return 0;
 }
 static void pasangTrackpad(void) {
   void *h = dlopen("/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport", RTLD_LAZY);
   CFArrayRef (*daftar)(void) = h ? dlsym(h, "MTDeviceCreateList") : NULL;
   void (*pasang)(void *, void *) = h ? dlsym(h, "MTRegisterContactFrameCallback") : NULL;
+  ukuranAlat = h ? dlsym(h, "MTDeviceGetSensorSurfaceDimensions") : NULL;
   int (*nyala)(void *, int) = h ? dlsym(h, "MTDeviceStart") : NULL;
   static NSMutableSet *sudahAda; if (!sudahAda) sudahAda = [NSMutableSet new];
   if (!daftar || !pasang || !nyala) { catat(@"trackpad: jalur sistem tidak ada"); return; }
@@ -352,6 +510,7 @@ void pasangMasukan(void) {
   catat([NSString stringWithFormat:@"masukan: %@", antrekan && ambilJendela ? @"siap" : @"jalur emulator tidak ditemukan, perilaku bawaan dipakai"]);
   if (!antrekan || !ambilJendela) return;
   pasangTrackpad();
+  __block int coba = 0; [NSTimer scheduledTimerWithTimeInterval:6 repeats:YES block:^(NSTimer *t) { if (navigasi >= 0 || ++coba > 100) [t invalidate]; else bacaNavigasi(); }];
   [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *t) { pasangTrackpad(); }];  // Magic Trackpad bisa tersambung belakangan
   NSEventMask m = NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskFlagsChanged | NSEventMaskScrollWheel | NSEventMaskMagnify | NSEventMaskRotate | NSEventMaskSwipe
     | NSEventMaskSmartMagnify | NSEventMaskGesture | NSEventMaskRightMouseDown | NSEventMaskRightMouseUp | NSEventMaskRightMouseDragged | NSEventMaskLeftMouseDown;
@@ -362,10 +521,17 @@ void pasangMasukan(void) {
     if (!milik) return e;
     switch (e.type) {
       case NSEventTypeKeyDown: case NSEventTypeKeyUp: case NSEventTypeFlagsChanged: return w.keyWindow && tombol(e) ? nil : e;
-      case NSEventTypeLeftMouseDown: if (tidur) { tidur = NO; perintah(@"input keyevent 224"); return nil; } return e;
+      case NSEventTypeLeftMouseDown:
+        // Jari virtual yang masih menempel membuat Android mengabaikan semua klik, jadi semuanya diangkat dulu.
+        if (menggulir || mencubit || menahan) { catat([NSString stringWithFormat:@"klik: jari virtual masih menempel (gulir=%d cubit=%d tahan=%d), diangkat", menggulir, mencubit, menahan]); gulirSelesai(); cubitSelesai(); lepasTahan(); }
+        if (diAndroid(e, w)) {                                                     // beberapa klik pertama pada tiap ukuran jendela dicatat, untuk mencari sebab bila klik tidak sampai
+          static NSSize u; static int n; NSRect l = layar(w); if (!NSEqualSizes(u, l.size)) { u = l.size; n = 0; }
+          if (n++ < 4) { NSPoint p = letak(e, w), q = e.locationInWindow; catat([NSString stringWithFormat:@"klik: %.0f,%.0f dari %.0fx%.0f, di jendela %.0f,%.0f, kunci=%d, tombol=%lx, skala=%.1f", p.x, p.y, l.size.width, l.size.height, q.x, q.y, w.keyWindow, (unsigned long)(e.modifierFlags >> 16), w.backingScaleFactor]); }
+        }
+        if (tidur) { tidur = NO; perintah(@"input keyevent 224"); return nil; } return e;
       default: break;
     }
-    if (!diAndroid(e, w) && !menggulir && !mencubit) return e;
+    if (!diAndroid(e, w) && !menggulir && !mencubit && !menahan) return e;
     switch (e.type) {
       case NSEventTypeScrollWheel: gulir(e, w); return nil;
       case NSEventTypeMagnify: cubit(e, w); return nil;
@@ -377,7 +543,7 @@ void pasangMasukan(void) {
   for (NSNotificationName n in @[ NSWindowDidResignKeyNotification, NSApplicationDidResignActiveNotification ])
     [NSNotificationCenter.defaultCenter addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *x) {
       if ([x.object isKindOfClass:NSWindow.class] && x.object != jendelaAndroid()) return;
-      perhatikan = NO; lepasSemua(); gulirSelesai(); cubitSelesai();
+      perhatikan = NO; lepasSemua(); gulirSelesai(); cubitSelesai(); lepasTahan();
     }];
   [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { NSWindow *w = jendelaAndroid(); perhatikan = w.keyWindow && NSApp.active && diAndroid(nil, w); }];
 }

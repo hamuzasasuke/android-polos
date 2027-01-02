@@ -1,0 +1,24 @@
+name: Uji klik sesudah putar
+on:
+  push:
+    paths: ['uji/putar.sh', 'masukan.m', 'uji/tombol.m', '.github/workflows/putar.yml']
+permissions:
+  contents: read
+jobs:
+  putar:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install -q gawk || true
+      - run: |
+          set -o pipefail
+          bash uji/putar.sh 2>&1 | tee putar.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: putar
+          path: |
+            hasil-uji
+            putar.txt
+# dijalankan ulang untuk mode keyboard mentah
