@@ -26,7 +26,8 @@ final class Lokasi: NSObject, MKMapViewDelegate, NSWindowDelegate, NSSearchField
     jendela?.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true)
     catat("LOKASI DIBUKA")
     if uji != nil {
-      DispatchQueue.main.asyncAfter(deadline: .now() + 8) { self.kunci(); potret("lokasi", self.jendela); self.jendela?.close() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 8) { self.kunci() }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 30) { self.jendela?.close() }
     }
   }
   private func susun() {
