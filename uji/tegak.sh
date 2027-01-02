@@ -10,6 +10,28 @@ sed -e 's/@CORE@/4/; s/@RAM@/6144/; s/arm64-v8a/x86_64/; s/=arm64/=x86_64/; s/32
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"; A="$S/platform-tools/adb"
 sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y xvfb openbox xdotool imagemagick libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 libpulse0 >/dev/null 2>&1
 export DISPLAY=:7; Xvfb :7 -screen 0 2300x2200x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7; openbox >/dev/null 2>&1 & sleep 1
+cat > /tmp/benar.c <<'X'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <pthread.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+static void *kerja(void *x) {
+  sleep(3); char *(*ambil)(void) = (void *)dlsym(RTLD_DEFAULT, "_ZN7android12MultiDisplay11getInstanceEv"); uint32_t lama[7] = {0};
+  if (!ambil) { fprintf(stderr, "BENAR fungsi tidak ada\n"); return NULL; }
+  for (;; usleep(300000)) {
+    char *m = ambil(); if (!m) continue; char *n = *(char **)(m + 0x90); if (!n || n == m + 0x98 || *(uint32_t *)(n + 0x1c)) continue;
+    uint32_t v[7] = { *(uint32_t *)(n + 0x28), *(uint32_t *)(n + 0x2c), *(uint32_t *)(n + 0x30), *(uint32_t *)(n + 0x34), *(uint32_t *)(n + 0x44), *(uint32_t *)(n + 0x20), *(uint32_t *)(n + 0x24) };
+    if (memcmp(v, lama, sizeof v)) { memcpy(lama, v, sizeof v); fprintf(stderr, "BENAR asli=%ux%u kini=%ux%u putar=%u letak=%d,%d\n", v[2], v[3], v[0], v[1], v[4], (int)v[5], (int)v[6]); }
+    if (v[2] == 1200 && v[3] == 1980 && access("/tmp/betulkan", F_OK) == 0) { *(volatile uint64_t *)(n + 0x30) = 1980ull | 1200ull << 32; fprintf(stderr, "BENAR dibetulkan\n"); }
+  }
+}
+__attribute__((constructor)) static void mulai(void) { char p[500] = {0}; if (readlink("/proc/self/exe", p, 499) > 0 && strstr(p, "qemu-system-x86_64")) { pthread_t t; pthread_create(&t, NULL, kerja, NULL); } }
+X
+gcc -shared -fPIC -o /tmp/benar.so /tmp/benar.c -lpthread -ldl; sudo cp /tmp/benar.so /usr/local/lib/benar.so; echo /usr/local/lib/benar.so | sudo tee /etc/ld.so.preload
 "$A" start-server; sleep 2; ls ~/.android
 "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio > "$H/emulator.txt" 2>&1 &
 for i in $(seq 120); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 45
@@ -29,29 +51,10 @@ X
   import -window root "$H/x-$2.png"; [ -z "${3:-}" ] && { echo "== $2 $R $U: ikon $1 tidak ditemukan"; return; }
   PX=$((X + $3 * WIDTH / UW)); PY=$((Y + $4 * HEIGHT / UH)); timeout 6 "$A" shell getevent -l > "$H/ge.txt" & sleep 2
   xdotool mousemove $PX $PY; sleep 0.5; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; sleep 5
-  echo "== $2 $R $U jendela=${WIDTH}x${HEIGHT}+$X+$Y ikon=$3,$4 klik=$PX,$PY mentah=$(grep -oE "POSITION_[XY] +[0-9a-f]+" "$H/ge.txt" | head -2 | tr '\n' ' ') -> $("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | tr -d '\r')"; "$A" exec-out screencap -p > "$H/a-$2.png"; }
+  echo "== $2 $R $U jendela=${WIDTH}x${HEIGHT}+$X+$Y ikon=$3,$4 klik=$PX,$PY mentah=$(grep -oE "(POSITION_[XY]|TRACKING_ID) +[0-9a-f]+" "$H/ge.txt" | head -5 | tr '\n' ' ') -> $("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | tr -d '\r')"; "$A" exec-out screencap -p > "$H/a-$2.png"; }
 tutup() { for w in $(xdotool search --name "Nested Virtualization") $(xdotool search --name "Compatibility Warnings"); do xdotool windowunmap $w; done; }; tutup
-cat > /tmp/benar.c <<'X'
-#define _GNU_SOURCE
-#include <dlfcn.h>
-#include <pthread.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <unistd.h>
-static void *kerja(void *x) {
-  sleep(4); char *(*ambil)(void) = (void *)dlsym(RTLD_DEFAULT, "_ZN7android12MultiDisplay11getInstanceEv"); if (!ambil) { fprintf(stderr, "BENAR fungsi tidak ada\n"); return NULL; } uint32_t ll = 0, lt = 0;
-  for (;; usleep(500000)) {
-    char *m = ambil(); if (!m) continue; char *n = *(char **)(m + 0x90); if (!n || n == m + 0x98 || *(uint32_t *)(n + 0x1c)) continue;
-    uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34); if (l != ll || t != lt) { ll = l; lt = t; fprintf(stderr, "BENAR ukuran %ux%u putar=%u kini=%ux%u\n", l, t, *(uint32_t *)(n + 0x44), *(uint32_t *)(n + 0x28), *(uint32_t *)(n + 0x2c)); }
-    if (l == 1200 && t == 1980 && getenv("BETULKAN")) { *(volatile uint64_t *)(n + 0x30) = 1980ull | 1200ull << 32; fprintf(stderr, "BENAR dibetulkan\n"); }
-  }
-}
-__attribute__((constructor)) static void mulai(void) { char p[500] = {0}; if (readlink("/proc/self/exe", p, 499) > 0 && strstr(p, "qemu-system-x86_64")) { pthread_t t; pthread_create(&t, NULL, kerja, NULL); } }
-X
-gcc -shared -fPIC -o /tmp/benar.so /tmp/benar.c -lpthread -ldl
-"$A" emu rotate; sleep 8; klik Phone awal-tegak; "$A" shell input keyevent 3; sleep 2; "$A" shell sync; "$A" emu avd snapshot save coba; "$A" emu kill; sleep 20; pkill -9 qemu-system; sleep 3
-lanjut() { LD_PRELOAD=/tmp/benar.so "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio -snapshot coba -no-snapshot-save > "$H/emulator-$1.txt" 2>&1 & sleep 45; W=$(xdotool search --name "Android Emulator - " | tail -1); tutup
+"$A" emu rotate; sleep 8; klik Phone awal-tegak; "$A" shell input keyevent 3; sleep 2; grep BENAR "$H/emulator.txt"; echo "== ditutup biasa"; "$A" shell sync; "$A" emu kill; for i in $(seq 90); do pgrep qemu-system >/dev/null || break; sleep 1; done; echo "  setelah $i detik"; pkill -9 qemu-system; sleep 3; grep -iE "saving|saved" "$H/emulator.txt" | tail -2
+grep -rhE "rotat|orient" "$D"/*.ini | sort -u
+lanjut() { "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio -no-snapshot-save > "$H/emulator-$1.txt" 2>&1 & sleep 45; W=$(xdotool search --name "Android Emulator - " | tail -1); tutup
   for p in Phone Gmail Photos; do klik $p $1-tegak-$p; done; "$A" emu rotate; sleep 8; klik Phone $1-datar; "$A" emu rotate; sleep 8; klik Phone $1-tegak-lagi; grep -E "BENAR|loaded snapshot" "$H/emulator-$1.txt"; "$A" emu kill; sleep 12; pkill -9 qemu-system; sleep 3; }
-lanjut tanpa; export BETULKAN=1; lanjut dengan; exit 0
+lanjut tanpa; touch /tmp/betulkan; lanjut dengan; exit 0
