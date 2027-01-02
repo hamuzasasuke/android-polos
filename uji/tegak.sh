@@ -11,7 +11,7 @@ export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"; A="$S/
 sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y xvfb openbox xdotool imagemagick libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 libpulse0 >/dev/null 2>&1
 export DISPLAY=:7; Xvfb :7 -screen 0 2300x2200x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7; openbox >/dev/null 2>&1 & sleep 1
 "$A" start-server; sleep 2; ls ~/.android
-"$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio -no-snapshot > "$H/emulator.txt" 2>&1 &
+"$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio > "$H/emulator.txt" 2>&1 &
 for i in $(seq 120); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 45
 for n in "Compatibility Warnings" "Nested Virtualization"; do w=$(xdotool search --name "$n" | tail -1); [ -n "$w" ] && { eval $(xdotool getwindowgeometry --shell $w); xdotool mousemove $((X+WIDTH-50)) $((Y+HEIGHT-24)) click 1; sleep 1; }; done
 "$A" shell settings put system accelerometer_rotation 1
@@ -30,7 +30,9 @@ X
   PX=$((X + $3 * WIDTH / UW)); PY=$((Y + $4 * HEIGHT / UH)); timeout 6 "$A" shell getevent -l > "$H/ge.txt" & sleep 2
   xdotool mousemove $PX $PY; sleep 0.5; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; sleep 5
   echo "== $2 $R $U jendela=${WIDTH}x${HEIGHT}+$X+$Y ikon=$3,$4 klik=$PX,$PY mentah=$(grep -oE "POSITION_[XY] +[0-9a-f]+" "$H/ge.txt" | head -2 | tr '\n' ' ') -> $("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | tr -d '\r')"; "$A" exec-out screencap -p > "$H/a-$2.png"; }
-klik Phone 0-depan; klik Clock 0-daftar
-for n in 1 2 3 4; do "$A" emu rotate; sleep 8; klik Phone $n-depan; klik Clock $n-daftar; klik Maps $n-daftar2; done
+tutup() { for w in $(xdotool search --name "Nested Virtualization") $(xdotool search --name "Compatibility Warnings"); do xdotool windowunmap $w; done; }; tutup; klik Phone 0-depan; klik Clock 0-daftar
+for n in 1 2 3; do "$A" emu rotate; sleep 8; klik Phone $n-depan; klik Clock $n-daftar; done
+ulang() { "$A" shell input keyevent 3; sleep 2; "$A" shell sync; "$A" emu kill; sleep 25; pkill -9 qemu-system; sleep 2; "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio > "$H/emulator-$1.txt" 2>&1 & sleep 50; W=$(xdotool search --name "Android Emulator - " | tail -1); tutup; grep -iE "snapshot" "$H/emulator-$1.txt" | head -4; }
+ulang a; klik Phone lanjut-tegak; klik Clock lanjut-tegak2; "$A" emu rotate; sleep 8; klik Phone lanjut-datar; "$A" emu rotate; sleep 8; klik Phone lanjut-putar; klik Clock lanjut-putar2
 "$A" shell dumpsys input | grep -iE "Viewport (INTERNAL|EXTERNAL)|orientationAware|SurfaceOrientation|InputDeviceOrientation|AssociatedDisplay" | head -12
 "$A" emu kill; sleep 5; exit 0

@@ -145,6 +145,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     }
     m.addItem(withTitle: "Kecepatan Gulir", action: nil, keyEquivalent: "").submenu = g
     m.addItem(withTitle: "Pengaturan Trackpad", action: #selector(pengaturanTrackpad), keyEquivalent: "").target = self
+    m.addItem(withTitle: "Buat Laporan Masalah", action: #selector(laporan), keyEquivalent: "").target = self
     m.addItem(.separator())
     m.addItem(withTitle: "Versi \(versi)", action: nil, keyEquivalent: "")
     s.menu = m; ikonMenu = s
@@ -152,6 +153,35 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
 
   var kecepatanGulir: String { (try? String(contentsOfFile: root + "/gulir.txt", encoding: .utf8)) ?? "1.3" }
   @objc func pilihGulir(_ i: NSMenuItem) { try? (i.representedObject as? String)?.write(toFile: root + "/gulir.txt", atomically: true, encoding: .utf8) }
+
+  /// Merekam apa yang diterima Android selama 20 detik, lalu mengumpulkannya dalam satu berkas zip.
+  @objc func laporan() {
+    guard !sibuk, android != nil || prosesAndroid() != nil else { _ = tanya("Android belum terbuka", "Buka Android dulu, lalu ulangi sampai masalahnya terlihat.", ["OK"]); return }
+    guard tanya("Buat laporan masalah", "Siapkan Android sampai masalahnya terlihat. Setelah menekan Mulai, ulangi masalahnya selama 20 detik, misalnya klik beberapa ikon yang tidak mau terbuka.\n\nLaporan berisi gambar layar Android dan nama aplikasi yang sedang terbuka. Berkasnya hanya disimpan di Mac ini.", ["Mulai", "Batal"]) == 0 else { return }
+    sibuk = true; tampilkan()
+    DispatchQueue.global().async {
+      let d = root + "/laporan", z = root + "/Laporan Android Polos.zip"
+      try? fm.removeItem(atPath: d); try? fm.removeItem(atPath: z); try? fm.createDirectory(atPath: d, withIntermediateDirectories: true)
+      func tulis(_ n: String, _ s: String) { try? s.write(toFile: d + "/" + n, atomically: true, encoding: .utf8) }
+      func potretAndroid(_ n: String) { _ = adb(["shell", "screencap", "-p", "/data/local/tmp/polos.png"]); _ = adb(["pull", "/data/local/tmp/polos.png", d + "/" + n]); _ = adb(["shell", "rm", "/data/local/tmp/polos.png"]) }
+      func keadaan(_ n: String) {
+        tulis(n, ["wm size; wm density", "settings get system accelerometer_rotation; settings get system user_rotation; settings get secure navigation_mode", "dumpsys input", "dumpsys window displays", "dumpsys window windows | grep -E 'Window #|mCurrentFocus|touchableRegion|frame=|mHasSurface|flags'", "dumpsys activity activities | grep -E 'ResumedActivity|topDisplayFocused'"].map { "### \($0)\n" + adb(["shell", $0], batas: 30) }.joined(separator: "\n"))
+      }
+      fm.createFile(atPath: root + "/rekam", contents: nil)
+      potretAndroid("layar-awal.png"); keadaan("awal.txt")
+      tulis("sentuhan.txt", adb(["shell", "timeout", "20", "getevent", "-lt"], batas: 25))
+      potretAndroid("layar-akhir.png"); keadaan("akhir.txt")
+      tulis("logcat.txt", adb(["shell", "logcat", "-d", "-t", "1500", "InputDispatcher:V", "InputReader:V", "WindowManager:V", "ActivityTaskManager:V", "Launcher:V", "*:E"], batas: 30))
+      try? fm.removeItem(atPath: root + "/rekam")
+      for (a, b) in [("tombol.txt", "tombol.txt"), ("log.txt", "log.txt"), ("avd/polos.avd/config.ini", "config.ini"), ("avd/polos.avd/hardware-qemu.ini", "hardware.ini")] { try? fm.copyItem(atPath: root + "/" + a, toPath: d + "/" + b) }
+      let ok = (try? jalankan("/usr/bin/ditto", ["-c", "-k", "--keepParent", d, z])) == 0
+      try? fm.removeItem(atPath: d)
+      DispatchQueue.main.async {
+        self.sibuk = false; if self.menungguUpdate { NSApp.terminate(nil); return }
+        if ok { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: z)]) } else { _ = self.tanya("Laporan gagal dibuat", "Coba sekali lagi.", ["OK"]) }
+      }
+    }
+  }
 
   // ---------- kamera dan perubahan perangkat
   let lokasi = Lokasi()
