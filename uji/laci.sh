@@ -15,8 +15,8 @@ echo "navigasi: $("$A" shell settings get secure navigation_mode)"; "$A" shell c
 "$A" shell settings put system accelerometer_rotation 0; "$A" shell settings put system user_rotation 1; sleep 6; "$A" shell input keyevent 3; sleep 3
 foto() { "$A" exec-out screencap -p > "$H/$1.png"; echo "== $1: $("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | tr -d '\r')"; }
 foto depan
-"$A" shell 'input motionevent DOWN 1000 1500; for y in 1450 1400 1300 1200 1100 1000 900 800 700 600 500 400 300 200 100 60; do input motionevent MOVE 1000 $y; done'; sleep 2; foto laci-jari-menempel
-"$A" shell input motionevent UP 1000 60; sleep 3; foto laci-jari-diangkat
+"$A" shell 'input motionevent DOWN 600 1500; for y in 1450 1400 1300 1200 1100 1000 900 800 700 600 500 400 300 200 100 60; do input motionevent MOVE 600 $y; done'; sleep 2; foto laci-jari-menempel
+"$A" shell input motionevent UP 600 60; sleep 3; foto laci-jari-diangkat
 "$A" shell input tap 150 600; sleep 5; foto sesudah-ketuk
-"$A" shell input keyevent 3; sleep 3; "$A" shell input swipe 1000 1500 1000 700 900; sleep 3; foto laci-usap-pelan; "$A" shell input tap 150 600; sleep 5; foto sesudah-ketuk-2
+"$A" shell input keyevent 3; sleep 3; "$A" shell input swipe 600 1500 600 700 900; sleep 3; foto laci-usap-pelan; "$A" shell input tap 150 600; sleep 5; foto sesudah-ketuk-2
 "$A" emu kill; sleep 5; exit 0
