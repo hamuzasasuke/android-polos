@@ -1,0 +1,20 @@
+name: Uji jari tertinggal
+on:
+  push:
+    paths: ['uji/tinggal.sh', '.github/workflows/tinggal.yml']
+permissions:
+  contents: read
+jobs:
+  tinggal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash uji/tinggal.sh 2>&1 | tee tinggal.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tinggal
+          path: |
+            hasil-uji
+            tinggal.txt
