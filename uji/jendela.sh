@@ -25,7 +25,7 @@ skenario() {  # nama, lalu urutan perintah
   if kill -0 $E 2>/dev/null; then X="masih hidup"; pkill -9 -f qemu-system; else wait $E; X="berhenti dengan kode $?"; fi
   grep -A45 '^UJI' "$L" | grep -vE 'INFO|WARNING'
   case "$p:$X" in merah:"berhenti dengan kode 0"|[!m]*:"masih hidup") echo "LULUS  $N: $X";; *) echo "GAGAL  $N: $X setelah $p"; G=1;; esac
-  find /tmp/android-runner -name "*.dmp" 2>/dev/null | sed "s/^/  DUMP setelah $N: /"; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i qemu | sed "s/^/  LAPORAN $N: /"
+  find /tmp/android-runner -name "*.dmp" 2>/dev/null | sed "s/^/  DUMP setelah $N: /"; find /tmp/android-runner -name "*.dmp" -exec cp {} "$H/" \;; ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i qemu | sed "s/^/  LAPORAN $N: /"
   sleep 4
 }
 G=0
