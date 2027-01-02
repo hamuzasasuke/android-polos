@@ -7,7 +7,7 @@ if [ "$(uname -m)" = arm64 ]; then X=arm64-v8a; C=arm64; M=aarch64; else X=x86_6
 S="$HOME/uji-sdk"; I=system-images/android-$1/$2; B=https://dl.google.com/android/repository
 mkdir -p "$S/platforms" "$S/$I" "$S/avd/polos.avd"
 curl -fsS -o /tmp/s.xml "$B/sys-img/$2/sys-img2-3.xml"
-Z=$(xmllint --xpath "string(//remotePackage[@path='system-images;android-$1;$2;$X']//url)" /tmp/s.xml); sw_vers; echo "citra $Z"
+Z=$(xmllint --xpath "string(//remotePackage[@path='system-images;android-$1;$2;$X']//url)" /tmp/s.xml); [ "$1" = 37.2 ] && Z=$X-37.2_r08.zip; sw_vers; echo "citra $Z"
 curl -fsSL -o /tmp/e.zip $B/emulator-darwin_$M-16970787.zip && ditto -x -k /tmp/e.zip "$S"
 curl -fsSL -o /tmp/i.zip "$B/sys-img/$2/$Z" && ditto -x -k /tmp/i.zip "$S/$I"
 curl -fsSL -o /tmp/p.zip $B/platform-tools_r37.0.3-darwin.zip && ditto -x -k /tmp/p.zip "$S"

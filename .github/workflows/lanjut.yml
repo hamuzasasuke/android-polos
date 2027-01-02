@@ -6,8 +6,12 @@ permissions:
   contents: read
 jobs:
   lanjut:
+    strategy:
+      fail-fast: false
+      matrix: {include: [{api: "30", jenis: google_atd}, {api: "37.2", jenis: google_apis_playstore}]}
     runs-on: macos-15-intel
-    timeout-minutes: 40
+    env: {API: "${{ matrix.api }}", JENIS: "${{ matrix.jenis }}"}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
       - run: brew install -q gawk || true
@@ -17,7 +21,7 @@ jobs:
       - if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: lanjut
+          name: 'lanjut-${{ matrix.api }}'
           path: |
             hasil-uji
             lanjut.txt

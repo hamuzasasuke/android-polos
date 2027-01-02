@@ -51,33 +51,43 @@ BOOL kirimKode(int kode, BOOL turun) {
 }
 BOOL ketuk(int kode) { return kirimKode(kode, YES) && kirimKode(kode, NO); }
 
-// Emulator 37.3.10 salah memulihkan ukuran layar: bila Android disimpan dalam posisi tegak, lebar dan tinggi yang sudah terputar
-// dipakai sebagai ukuran asli, sehingga semua sentuhan meleset. Ukuran aslinya dikembalikan menurut config.ini.
-void benarkanUkuran(void) {
-  static uint32_t lebar, tinggi; static char *(*ambil)(void); static BOOL dicari;
-  if (!dicari) {
-    dicari = YES;
-    NSDictionary *e = NSProcessInfo.processInfo.environment;
-    if (e[@"ANDROIDPOLOS_TANPA_UKURAN"]) return;
-    NSString *f = [NSString stringWithContentsOfFile:[e[@"ANDROID_AVD_HOME"] ?: @"" stringByAppendingPathComponent:@"polos.avd/config.ini"] encoding:NSUTF8StringEncoding error:nil];
-    for (NSString *b in [f componentsSeparatedByString:@"\n"]) {
-      if ([b hasPrefix:@"hw.lcd.width="]) lebar = (uint32_t)[b substringFromIndex:13].intValue;
-      if ([b hasPrefix:@"hw.lcd.height="]) tinggi = (uint32_t)[b substringFromIndex:14].intValue;
-    }
-    ambil = simbol("__ZN7android12MultiDisplay11getInstanceEv");
-    if (!ambil || !lebar || !tinggi) catat(@"ukuran layar: tidak bisa diperiksa");
+// Emulator 37.3.10 bisa salah memulihkan ukuran layar: lebar dan tinggi tertukar setelah Android dilanjutkan dalam posisi tegak,
+// sehingga semua sentuhan mendarat di tempat lain. Fungsi sentuhnya menanyakan ukuran layar 0 lewat tabel agen;
+// jawabannya dipastikan selalu sama dengan ukuran di config.ini.
+typedef bool (*AmbilUkuran)(uint32_t, int *, int *, uint32_t *, uint32_t *, uint32_t *, uint32_t *, bool *);
+static AmbilUkuran ukuranAsli; static void **agen; static uint32_t lebarLayar, tinggiLayar; static void *tabel[64];
+static NSString *namaUkuran(bool ada, uint32_t l, uint32_t t) { return ada ? [NSString stringWithFormat:@"%ux%u", l, t] : @"tidak ada"; }
+static bool ukuranBenar(uint32_t id, int *x, int *y, uint32_t *l, uint32_t *t, uint32_t *dpi, uint32_t *tanda, bool *aktif) {
+  bool r = ukuranAsli(id, x, y, l, t, dpi, tanda, aktif);
+  if (id || !l || !t || x || y || dpi || tanda || aktif) return r;                 // hanya pertanyaan dari fungsi sentuh
+  static uint32_t lamaL = 1, lamaT = 1; uint32_t a = r ? *l : 0, b = r ? *t : 0;
+  if (a != lamaL || b != lamaT) { lamaL = a; lamaT = b; NSString *s = [NSString stringWithFormat:@"ukuran sentuh: emulator %@, dipakai %ux%u", namaUkuran(r, a, b), lebarLayar, tinggiLayar]; dispatch_async(dispatch_get_main_queue(), ^{ catat(s); }); }
+  *l = lebarLayar; *t = tinggiLayar; return true;
+}
+static uint32_t angkaIni(NSString *isi, NSString *kunci) {
+  for (NSString *b in [isi componentsSeparatedByString:@"\n"]) {
+    NSRange r = [b rangeOfString:@"="]; if (r.location == NSNotFound) continue;
+    if ([[[b substringToIndex:r.location] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet] isEqual:kunci]) return (uint32_t)[b substringFromIndex:r.location + 1].intValue;
   }
-  if (!ambil || !lebar || !tinggi || lebar == tinggi) return;
-  // MultiDisplay menyimpan std::map<id, info>: simpul pertama di +0x90, akhir di +0x98. Info: id di +0x1c, ukuran asli di +0x30 dan +0x34.
-  char *m = ambil(); if (!m) return;
-  char *n = *(char **)(m + 0x90); if (!n || n == m + 0x98 || *(uint32_t *)(n + 0x1c) != 0) return;
-  uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34);
-  static uint32_t lamaL, lamaT; if (l != lamaL || t != lamaT) { lamaL = l; lamaT = t; catat([NSString stringWithFormat:@"ukuran layar: %ux%u, seharusnya %ux%u", l, t, lebar, tinggi]); }
-  if (l == tinggi && t == lebar) { *(volatile uint64_t *)(n + 0x30) = (uint64_t)lebar | (uint64_t)tinggi << 32; catat(@"ukuran layar: tertukar, sudah dibetulkan"); }
+  return 0;
+}
+// Ukuran bingkai yang dilaporkan layar emulator, hanya untuk catatan.
+static NSString *ukuranBingkai(void) { int l = 0, t = 0; if (agen && agen[4]) ((void (*)(int *, int *, int *, int *, uint8_t **))((void **)agen[4])[0])(&l, &t, NULL, NULL, NULL); return [NSString stringWithFormat:@"%dx%d", l, t]; }
+void pasangUkuran(void) {
+  if (ukuranAsli) return;
+  NSDictionary *e = NSProcessInfo.processInfo.environment;
+  void **(*ambil)(void) = dlsym(RTLD_DEFAULT, "getConsoleAgents"); agen = ambil ? ambil() : NULL;
+  NSString *isi = [NSString stringWithContentsOfFile:[e[@"ANDROID_AVD_HOME"] ?: @"" stringByAppendingPathComponent:@"polos.avd/config.ini"] encoding:NSUTF8StringEncoding error:nil];
+  lebarLayar = angkaIni(isi, @"hw.lcd.width"); tinggiLayar = angkaIni(isi, @"hw.lcd.height");
+  if (!agen || !agen[11] || !lebarLayar || !tinggiLayar) { catat([NSString stringWithFormat:@"ukuran sentuh: tidak bisa dipasang (agen=%d, %ux%u)", agen != NULL, lebarLayar, tinggiLayar]); return; }
+  memcpy(tabel, agen[11], sizeof tabel); ukuranAsli = (AmbilUkuran)tabel[2];
+  uint32_t l = 0, t = 0; bool ada = ukuranAsli(0, NULL, NULL, &l, &t, NULL, NULL, NULL);
+  catat([NSString stringWithFormat:@"ukuran sentuh: config %ux%u, emulator %@, bingkai %@", lebarLayar, tinggiLayar, namaUkuran(ada, l, t), ukuranBingkai()]);
+  if (e[@"ANDROIDPOLOS_TANPA_UKURAN"]) return;
+  tabel[2] = (void *)ukuranBenar; agen[11] = tabel;
 }
 static void sentuhBanyak(int jenis, int id, NSPoint p, BOOL masihAda) {
   if (!siap()) return;
-  if (jenis == SENTUH_MULAI) benarkanUkuran();
   SkinEvent k = {0};
   k.u.sentuh.id = id; k.u.sentuh.tekanan = jenis == SENTUH_SELESAI ? 0 : 1024;
   k.u.sentuh.x = k.u.sentuh.xg = (int)lround(p.x); k.u.sentuh.y = k.u.sentuh.yg = (int)lround(p.y);
@@ -542,7 +552,7 @@ static BOOL klikKiri(NSEvent *e, NSWindow *w) {
     if (!NSEqualSizes(ukuran, l.size)) { ukuran = l.size; n = 0; }
     NSString *akar = NSProcessInfo.processInfo.environment[@"ANDROID_HOME"].stringByDeletingLastPathComponent;
     if (n++ < 4 || (akar && access([akar stringByAppendingPathComponent:@"rekam"].fileSystemRepresentation, F_OK) == 0))
-      catat([NSString stringWithFormat:@"klik: %.0f,%.0f dari %.0fx%.0f, jendela %@, kunci=%d, skala=%.1f, sisa=%d", p.x, p.y, l.size.width, l.size.height, NSStringFromRect(w.frame), w.keyWindow, w.backingScaleFactor, sisa]);
+      catat([NSString stringWithFormat:@"klik: %.0f,%.0f dari %.0fx%.0f, jendela %@, kunci=%d, skala=%.1f, sisa=%d, bingkai=%@", p.x, p.y, l.size.width, l.size.height, NSStringFromRect(w.frame), w.keyWindow, w.backingScaleFactor, sisa, ukuranBingkai()]);
     id = id == 100 ? 99 : 100; turun = YES; waktu = kini(); sentuh(SENTUH_MULAI, id, p); return YES;
   }
   if (!turun) return NO;
@@ -560,6 +570,7 @@ void pasangMasukan(void) {
   antrekan = simbol("__ZN16EmulatorQtWindow14queueSkinEventE9SkinEvent");
   catat([NSString stringWithFormat:@"masukan: %@", antrekan && ambilJendela ? @"siap" : @"jalur emulator tidak ditemukan, perilaku bawaan dipakai"]);
   if (!antrekan || !ambilJendela) return;
+  pasangUkuran();
   pasangTrackpad();
   __block int coba = 0; [NSTimer scheduledTimerWithTimeInterval:6 repeats:YES block:^(NSTimer *t) { if (navigasi >= 0 || ++coba > 100) [t invalidate]; else bacaNavigasi(); }];
   [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *t) { pasangTrackpad(); }];  // Magic Trackpad bisa tersambung belakangan
@@ -591,6 +602,5 @@ void pasangMasukan(void) {
       if ([x.object isKindOfClass:NSWindow.class] && x.object != jendelaAndroid()) return;
       perhatikan = NO; lepasSemua(); gulirSelesai(); cubitSelesai(); lepasTahan();
     }];
-  [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { benarkanUkuran(); }];
   [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { NSWindow *w = jendelaAndroid(); perhatikan = w.keyWindow && NSApp.active && diAndroid(nil, w); }];
 }

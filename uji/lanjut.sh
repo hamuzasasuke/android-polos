@@ -1,7 +1,7 @@
 #!/bin/bash
 # Klik sesudah Android disimpan dalam posisi tegak lalu dilanjutkan, tanpa dan dengan pembetulan ukuran layar.
 set -uo pipefail
-cd "$(dirname "$0")/.."; export SIAPKAN=1 SNAP=-no-snapshot-load; . uji/nyala.sh 30 google_atd
+cd "$(dirname "$0")/.."; export SIAPKAN=1 SNAP=-no-snapshot-load; . uji/nyala.sh ${API:-30} ${JENIS:-google_atd}
 H="$PWD/hasil-uji"; A="$S/platform-tools/adb"
 for i in $(seq 150); do "$A" shell getevent -pl 2>/dev/null | grep -q qwerty2 && break; sleep 5; done; echo "perangkat siap: $("$A" shell getprop ro.build.version.release)"
 "$A" shell getevent -lt > "$H/getevent.txt" 2>&1 &
@@ -12,10 +12,10 @@ coba() { # nama perintah
 }
 type gawk >/dev/null 2>&1 && awk() { gawk "$@"; }
 cek() { echo "#### $1"; coba titik-25-25 5; coba titik-80-90 5; }
-cek awal; coba asli-Putarlayar 7; cek tegak; echo ukuran-1 > "$H/perintah"; sleep 3; grep "UJI ukuran" "$H/emulator.txt"; cek tegak-terputar
-"$A" emu avd snapshot save coba; "$A" emu avd snapshot list; sleep 3; pkill -9 -f qemu-system; sleep 4
+cek awal; coba asli-Putarlayar 7; cek tegak; 
+cat "$HOME/tombol.txt"; "$A" emu avd snapshot save coba; "$A" emu avd snapshot list; sleep 3; pkill -9 -f qemu-system; sleep 4
 lanjut() { # nama
   rm -f "$HOME/tombol.txt"; DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -feature QtRawKeyboardInput -snapshot coba -no-snapshot-save -no-nested-warnings > "$H/emulator-$1.txt" 2>&1 &
-  sleep 75; echo ok > "$H/perintah"; sleep 5; grep -iE "snapshot" "$H/emulator-$1.txt" | head -3; "$A" wait-for-device; : > "$H/getevent.txt"; "$A" shell getevent -lt > "$H/getevent.txt" 2>&1 & sleep 6
+  sleep 100; echo ok > "$H/perintah"; sleep 5; grep -iE "snapshot" "$H/emulator-$1.txt" | head -3; "$A" wait-for-device; : > "$H/getevent.txt"; "$A" shell getevent -lt > "$H/getevent.txt" 2>&1 & sleep 6
   cek "$1-tegak"; screencapture -x "$H/$1.png"; coba asli-Putarlayar 7; cek "$1-datar"; coba asli-Putarlayar 7; cek "$1-tegak-lagi"; echo "--- tombol $1"; cat "$HOME/tombol.txt"; pkill -9 -f qemu-system; sleep 4; }
 ANDROIDPOLOS_TANPA_UKURAN=1 lanjut tanpa; unset ANDROIDPOLOS_TANPA_UKURAN; lanjut dengan; exit 0
