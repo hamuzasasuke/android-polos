@@ -117,6 +117,7 @@ __attribute__((constructor)) static void mulai(void) {
         if (n && [s hasSuffix:@"tukar"]) { uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34); *(uint32_t *)(n + 0x30) = t; *(uint32_t *)(n + 0x34) = l; }
         if (n) fprintf(stderr, "UJI ukuran asli=%ux%u kini=%ux%u putar=%u\n", *(uint32_t *)(n + 0x30), *(uint32_t *)(n + 0x34), *(uint32_t *)(n + 0x28), *(uint32_t *)(n + 0x2c), *(uint32_t *)(n + 0x44));
       }
+      if ([s hasPrefix:@"menu-"]) [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"id.pribadi.androidpolos.menu" object:[[s substringFromIndex:5] stringByReplacingOccurrencesOfString:@"_" withString:@" "] userInfo:nil deliverImmediately:YES];
       if ([s isEqual:@"navigasi-2"]) { int *v = dlsym(RTLD_DEFAULT, "navigasi"); if (v) *v = 2; }
       if ([s hasPrefix:@"tiga-"]) {  // tiga-atas, tiga-bawah, tiga-kiri, tiga-kanan, tiga-ketuk
         void (*f)(int, int, NSPoint, double) = dlsym(RTLD_DEFAULT, "bingkaiTrackpad");

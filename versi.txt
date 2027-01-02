@@ -1,5 +1,5 @@
-0.12
-12
-Klik dan seret kini lewat jalur sentuh yang sama dengan gulir
-Membetulkan ukuran layar emulator yang bisa tertukar, sehingga klik meleset
-Menu baru Buat Laporan Masalah
+0.13
+13
+Klik kembali mendarat di tempat yang benar, di landscape dan portrait
+Nyalakan Ulang Android tanpa Terminal
+Tombol Menu di jendela Android

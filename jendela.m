@@ -106,7 +106,7 @@ static void *panelEmulator(void) {
     @[ @"arrowtriangle.backward", @"Kembali", @346.5, @4 ], @[ @"circle", @"Beranda", @390.5, @3 ], @[ @"square", @"Aplikasi terakhir", @434.5, @187 ],
     @[ @"speaker.minus", @"Kecilkan suara", @126, @25 ], @[ @"speaker.plus", @"Besarkan suara", @82, @24 ], @[ @"rotate.left", @"Putar layar", @259, @0 ],
     @[ @"camera.viewfinder", @"Tangkapan layar", @171, @0 ],
-    @[ @"mappin.and.ellipse", @"Lokasi", @0, @0 ], @[ @"power", @"Tombol daya", @38.5, @26 ], @[ @"ellipsis", @"Lainnya", @478.5, @0 ],
+    @[ @"mappin.and.ellipse", @"Lokasi", @0, @0 ], @[ @"power", @"Tombol daya", @38.5, @26 ], @[ @"ellipsis", @"Lainnya", @478.5, @0 ], @[ @"line.3.horizontal", @"Menu", @0, @0 ],
   ];
   const CGFloat l = 27, t = 28;
   NSView *v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, l * daftar.count + 8, t)];
@@ -128,6 +128,7 @@ static void *panelEmulator(void) {
   if ([b.toolTip isEqual:@"Putar layar"]) { [self putar:b]; return; }
   if ([b.toolTip isEqual:@"Tangkapan layar"]) { [self tangkap]; return; }
   if ([b.toolTip isEqual:@"Lainnya"]) { [self lainnya:b]; return; }
+  if ([b.toolTip isEqual:@"Menu"]) { [self bukaMenu:b]; return; }
   if ([b.toolTip isEqual:@"Lokasi"]) {
     [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"id.pribadi.androidpolos.lokasi" object:nil userInfo:nil deliverImmediately:YES]; return;
   }
@@ -149,6 +150,25 @@ static void *panelEmulator(void) {
     catat([NSString stringWithFormat:@"%@: adb %@ dalam %.2f detik %@", b.toolTip, ok ? @"berhasil" : @"gagal", -mulai.timeIntervalSinceNow, k ?: @""]);
     if (!ok) dispatch_async(dispatch_get_main_queue(), ^{ [self lewatPanel:b]; });
   });
+}
+// Menu yang sama dengan ikon di baris menu Mac, karena ikon itu bisa tersembunyi bila baris menunya penuh.
+- (void)bukaMenu:(NSButton *)b {
+  NSMenu *m = [NSMenu new];
+  for (NSString *n in @[ @"Get Update", @"Nyalakan Ulang Android", @"Kecepatan Gulir", @"Daftar Pintasan dan Gestur", @"Pengaturan Trackpad", @"Buat Laporan Masalah" ]) {
+    NSMenuItem *i = [m addItemWithTitle:n action:@selector(pilihMenu:) keyEquivalent:@""]; i.target = self;
+    if (![n isEqual:@"Kecepatan Gulir"]) continue;
+    i.action = nil; i.submenu = [NSMenu new];
+    NSString *f = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"].stringByDeletingLastPathComponent stringByAppendingPathComponent:@"gulir.txt"];
+    NSString *k = (f ? [NSString stringWithContentsOfFile:f encoding:NSUTF8StringEncoding error:nil] : nil) ?: @"1.3";
+    for (NSArray *p in @[ @[ @"Pelan", @"0.8" ], @[ @"Normal", @"1.3" ], @[ @"Cepat", @"2" ], @[ @"Sangat Cepat", @"3" ] ]) {
+      NSMenuItem *j = [i.submenu addItemWithTitle:p[0] action:@selector(pilihMenu:) keyEquivalent:@""]; j.target = self; j.representedObject = p[1]; j.state = [k isEqual:p[1]] ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+  }
+  [m popUpMenuPositioningItem:nil atLocation:NSMakePoint(0, -4) inView:b];
+}
+- (void)pilihMenu:(NSMenuItem *)i {
+  if (i.representedObject) { [(NSString *)i.representedObject writeToFile:[NSProcessInfo.processInfo.environment[@"ANDROID_HOME"].stringByDeletingLastPathComponent stringByAppendingPathComponent:@"gulir.txt"] atomically:YES encoding:NSUTF8StringEncoding error:nil]; return; }
+  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"id.pribadi.androidpolos.menu" object:i.title userInfo:nil deliverImmediately:YES];
 }
 - (void)putar:(NSButton *)b {
   NSWindow *w = jendelaAndroid(); BOOL tegak = NSHeight(w.contentView.frame) > NSWidth(w.contentView.frame);

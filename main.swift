@@ -134,6 +134,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     let m = NSMenu()
     m.addItem(withTitle: "Tampilkan Android", action: #selector(tampilkan), keyEquivalent: "").target = self
     m.addItem(withTitle: "Get Update", action: #selector(getUpdate), keyEquivalent: "").target = self
+    m.addItem(withTitle: "Nyalakan Ulang Android", action: #selector(nyalakanUlang), keyEquivalent: "").target = self
     m.addItem(withTitle: "Lokasi", action: #selector(bukaLokasi), keyEquivalent: "").target = self
     m.addItem(withTitle: "Naik ke \(generasi)", action: #selector(naikManual), keyEquivalent: "").target = self
     m.addItem(withTitle: "Kembali ke Android Sebelumnya", action: #selector(kembaliManual), keyEquivalent: "").target = self
@@ -154,6 +155,16 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   var kecepatanGulir: String { (try? String(contentsOfFile: root + "/gulir.txt", encoding: .utf8)) ?? "1.3" }
   @objc func pilihGulir(_ i: NSMenuItem) { try? (i.representedObject as? String)?.write(toFile: root + "/gulir.txt", atomically: true, encoding: .utf8) }
 
+  /// Menyimpan data, menutup Android, lalu menyalakannya dari awal. Aplikasi dan data tetap ada.
+  @objc func nyalakanUlang() {
+    guard !sibuk, android != nil || prosesAndroid() != nil else { if !sibuk { bukaAndroid(dariAwal: true) }; return }
+    guard uji != nil || tanya("Nyalakan ulang Android?", "Seperti menyalakan ulang HP: aplikasi dan data tetap ada, tetapi yang sedang terbuka akan ditutup. Butuh 1 sampai 2 menit.", ["Nyalakan Ulang", "Batal"]) == 0 else { return }
+    sibuk = true; catat("NYALAKAN ULANG")
+    DispatchQueue.global().async {
+      let tertutup = self.tutupAndroid(simpan: true)
+      DispatchQueue.main.async { self.sibuk = false; self.menungguUpdate = false; if tertutup { self.bukaAndroid(dariAwal: true) } else { _ = self.tanya("Android belum tertutup", "Coba sekali lagi.", ["OK"]) } }
+    }
+  }
   /// Merekam apa yang diterima Android selama 20 detik, lalu mengumpulkannya dalam satu berkas zip.
   @objc func laporan() {
     guard !sibuk, android != nil || prosesAndroid() != nil else { _ = tanya("Android belum terbuka", "Buka Android dulu, lalu ulangi sampai masalahnya terlihat.", ["OK"]); return }
@@ -241,6 +252,17 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     }
     pasangMenu()
     lokasi.mulai()
+    DistributedNotificationCenter.default().addObserver(forName: .init("id.pribadi.androidpolos.menu"), object: nil, queue: .main) { n in
+      NSApp.activate(ignoringOtherApps: true)
+      switch n.object as? String {
+        case "Get Update": self.getUpdate()
+        case "Nyalakan Ulang Android": self.nyalakanUlang()
+        case "Daftar Pintasan dan Gestur": self.daftarPintasan()
+        case "Pengaturan Trackpad": self.pengaturanTrackpad()
+        case "Buat Laporan Masalah": self.laporan()
+        default: break
+      }
+    }
     DistributedNotificationCenter.default().addObserver(forName: .init("id.pribadi.androidpolos.lokasi"), object: nil, queue: .main) { _ in self.bukaLokasi() }
     if fm.fileExists(atPath: root + "/.terpasang-1"), paket.prefix(2).allSatisfy({ fm.fileExists(atPath: $0.penanda) }), fm.fileExists(atPath: sdk + "/" + citraAktif() + "system.img") {
       rapikanCadangan()

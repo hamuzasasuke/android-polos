@@ -50,3 +50,4 @@ TOMBOL DI BARIS JUDUL
 Tangkapan layar              Disimpan di Pictures/Android Polos dan disalin
 Lokasi                       Memilih dan mengunci lokasi Android
 Lainnya                      Pengaturan tambahan emulator
+Menu                         Get Update, Nyalakan Ulang Android, Kecepatan Gulir, Laporan

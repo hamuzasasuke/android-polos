@@ -34,6 +34,10 @@ osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificati
 sleep 14; screencapture -x "$U/4-lokasi.png"
 lulus "lokasi bisa dikunci dari tombol" 'grep -q "LOKASI DIKUNCI" "$U/catatan.txt"'
 lulus "kamera diatur saat pemasangan" 'grep -q "^hw.camera.front=emulated" "$HOME/AndroidPolos/avd/polos.avd/config.ini" && [ -f "$HOME/AndroidPolos/.kamera" ]'
+N0=$(grep -c "ANDROID DIJALANKAN" "$U/catatan.txt")
+osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately("id.pribadi.androidpolos.menu", "Nyalakan Ulang Android", $(), true); delay(1)'
+for i in $(seq 30); do [ "$(grep -c "ANDROID DIJALANKAN" "$U/catatan.txt")" -gt "$N0" ] && break; sleep 3; done; tail -5 "$U/catatan.txt"
+lulus "Nyalakan Ulang Android dari menu" 'grep -q "NYALAKAN ULANG" "$U/catatan.txt" && [ "$(grep -c "ANDROID DIJALANKAN" "$U/catatan.txt")" -gt "$N0" ] && [ -f "$HOME/AndroidPolos/log.txt" ]'
 if [ -n "${PALSU:-}" ]; then  # Android 16 lama: naik ke generasi baru, tidak menyala (tiruan), lalu kembali otomatis
   pkill -f AndroidPolos/sdk/emulator; sleep 2; pkill -x AndroidPolos; sleep 2; R="$HOME/AndroidPolos"; C="$R/avd/polos.avd"
   mkdir -p "$R/sdk/system-images/android-36/google_apis_playstore/arm64-v8a"; echo lama > "$R/sdk/system-images/android-36/google_apis_playstore/arm64-v8a/system.img"
