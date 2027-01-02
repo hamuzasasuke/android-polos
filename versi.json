@@ -1,11 +1,13 @@
 {
- "kode": 9,
- "versi": "0.9",
- "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.9/Android-Polos-0.9-Mac-Apple-Silicon.zip",
- "ukuran": 708164,
- "sha256": "527d499fc80b1b2a812f1a63f033c2723bdd73b8b2e16642b1d5a9407d8aeb2c",
+ "kode": 10,
+ "versi": "0.10",
+ "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.10/Android-Polos-0.10-Mac-Apple-Silicon.zip",
+ "ukuran": 771817,
+ "sha256": "723ae4ee991ffb25d0d85f658898c972b78176a0d12877553c6de07a286be24e",
  "catatan": [
-  "Android 17, generasi terbaru. Game dan data ikut dipindahkan, dengan cadangan tiga hari",
-  "Ikon baru untuk generasi Android 17"
+  "Kamera Mac kini bisa dipakai di Android",
+  "Kunci lokasi: pilih titik di peta, dan Android tetap di sana",
+  "Gulir dua jari empat kali lebih pelan",
+  "Putar layar, tangkapan layar, dan tombol titik tiga diperbaiki"
  ]
 }
