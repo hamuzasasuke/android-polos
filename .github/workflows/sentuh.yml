@@ -1,0 +1,20 @@
+name: Uji sentuhan membuka aplikasi
+on:
+  push:
+    paths: ['uji/sentuh.sh', '.github/workflows/sentuh.yml']
+permissions:
+  contents: read
+jobs:
+  sentuh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash uji/sentuh.sh 2>&1 | tee sentuh.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sentuh
+          path: |
+            hasil-uji
+            sentuh.txt
