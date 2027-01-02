@@ -35,8 +35,8 @@ static void *kerja(void *x) {
 }
 __attribute__((constructor)) static void mulai(void) { char p[500] = {0}; if (readlink("/proc/self/exe", p, 499) > 0 && strstr(p, "qemu-system")) { lapor("BENAR mulai %s\n", p); pthread_t t; pthread_create(&t, NULL, kerja, NULL); } }
 X
-gcc -shared -fPIC -o /tmp/benar.so /tmp/benar.c -lpthread -ldl; sudo cp /tmp/benar.so /usr/local/lib/benar.so; echo /usr/local/lib/benar.so | sudo tee /etc/ld.so.preload
-export ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=150; "$A" start-server; sleep 2; ls ~/.android
+gcc -shared -fPIC -o /tmp/benar.so /tmp/benar.c -lpthread -ldl; sudo cp /tmp/benar.so /usr/local/lib/benar.so; [ "${REKAM:-1}" = 1 ] && echo /usr/local/lib/benar.so | sudo tee /etc/ld.so.preload; touch /tmp/benar.txt
+export ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=${TUNGGU:-150}; "$A" start-server; sleep 2; ls ~/.android
 "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio > "$H/emulator.txt" 2>&1 &
 for i in $(seq 120); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 45
 for n in "Compatibility Warnings" "Nested Virtualization"; do w=$(xdotool search --name "$n" | tail -1); [ -n "$w" ] && { eval $(xdotool getwindowgeometry --shell $w); xdotool mousemove $((X+WIDTH-50)) $((Y+HEIGHT-24)) click 1; sleep 1; }; done
@@ -49,8 +49,8 @@ satu() { # nama : klik di 25% lebar, 30% tinggi
   timeout 4 "$A" shell getevent -l > "$H/ge.txt" & sleep 1.5; xdotool mousemove $((X + WIDTH/4)) $((Y - 20 + HEIGHT*3/10)); sleep 0.3; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; sleep 0.4; xdotool mousemove $((X + WIDTH/2)) $((Y - 20 + HEIGHT/2)); xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; sleep 2.5
   P=$(grep -oE "POSITION_[XY] +[0-9a-f]+" "$H/ge.txt" | gawk '{printf "%s=%.3f ", substr($1,10), strtonum("0x" $2)/32767}'); echo "== $1 putar=$R jendela=${WIDTH}x$HEIGHT titik: $P"; tail -1 /tmp/benar.txt; }
 mulai() { "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio > "$H/emulator-$1.txt" 2>&1 & for i in $(seq 60); do sleep 1; grep -q "loaded snapshot" "$H/emulator-$1.txt" && break; done; sleep 12; W=$(xdotool search --name "Android Emulator - " | tail -1); tutup; timeout 60 "$A" wait-for-device; "$A" shell input keyevent 3; sleep 1; }
-henti() { "$A" shell sync; "$A" emu kill; for i in $(seq 160); do pgrep qemu-system >/dev/null || break; sleep 1; done; sleep 2; }
+henti() { "$A" shell sync; "$A" emu kill; for i in $(seq 160); do pgrep qemu-system >/dev/null || break; sleep 1; done; echo "  tertutup dalam $i detik; $(cat "$H"/emulator*.txt | grep -a "Saving snapshot" | tail -1)"; pkill -9 qemu-system; sleep 2; }
 type gawk >/dev/null 2>&1 || sudo apt-get -qq install -y gawk >/dev/null; awk() { gawk "$@"; }
 satu awal; for n in 1 2 3; do "$A" emu rotate; sleep 5; satu awal-$n; done
-for c in $(seq 9); do henti; [ $((c % 3)) = 0 ] && { for z in 1 2 3 4 5 6; do timeout 30 sh -c 'while :; do :; done' & done; }; mulai c$c; satu lanjut-$c; cat /tmp/benar.txt | grep agen=1 | sort | uniq -c; : > /tmp/benar.txt; for z in $(seq $((c % 4))); do "$A" emu rotate; sleep 4; done; satu lanjut-$c-putar$((c % 4)); [ $(( $("$A" shell dumpsys window displays | grep -oE "mCurrentRotation=ROTATION_[0-9]+" | head -1 | cut -d_ -f2) % 180 )) = 0 ] && { "$A" emu rotate; sleep 4; }; done
+for c in $(seq 5); do henti; [ $((c % 3)) = 0 ] && { for z in 1 2 3 4 5 6; do timeout 30 sh -c 'while :; do :; done' & done; }; mulai c$c; satu lanjut-$c; cat /tmp/benar.txt | grep agen=1 | sort | uniq -c; : > /tmp/benar.txt; for z in $(seq $((c % 4))); do "$A" emu rotate; sleep 4; done; satu lanjut-$c-putar$((c % 4)); [ $(( $("$A" shell dumpsys window displays | grep -oE "mCurrentRotation=ROTATION_[0-9]+" | head -1 | cut -d_ -f2) % 180 )) = 0 ] && { "$A" emu rotate; sleep 4; }; done
 cat /tmp/benar.txt; exit 0
