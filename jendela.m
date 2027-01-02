@@ -80,7 +80,7 @@ static void adb(NSArray *a, NSString *berkas, void (^selesai)(BOOL)) {
     t.standardInput = NSFileHandle.fileHandleWithNullDevice; t.standardError = NSFileHandle.fileHandleWithNullDevice;
     t.standardOutput = berkas ? [NSFileHandle fileHandleForWritingAtPath:berkas] : NSFileHandle.fileHandleWithNullDevice;
     NSDate *m = NSDate.date; BOOL ok = [t launchAndReturnError:nil];
-    while (ok && t.running && -m.timeIntervalSinceNow < 20) usleep(20000);
+    while (ok && t.running && -m.timeIntervalSinceNow < 60) usleep(20000);
     if (ok && t.running) { [t terminate]; ok = NO; } else if (ok) ok = t.terminationStatus == 0;
     dispatch_async(dispatch_get_main_queue(), ^{ selesai(ok); });
   });

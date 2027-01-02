@@ -41,6 +41,7 @@ fokus() { "$A" shell dumpsys window 2>/dev/null | grep -m1 mCurrentFocus | tr -d
 tekan() { echo "$1" > "$H/perintah"; sleep 8; screencapture -x "$H/$1.png"; }
 suara() { "$A" shell dumpsys audio 2>/dev/null | tr -d '\r' | grep -A12 'STREAM_MUSIC:' | grep -m1 -iE 'streamVolume|Current'; }
 layar() { "$A" shell dumpsys power 2>/dev/null | tr -d '\r' | grep -m1 mWakefulness=; }
+echo asli-Tangkapanlayar > "$H/perintah"; for i in $(seq 35); do ls "$HOME/Pictures/Android Polos"/*.png >/dev/null 2>&1 && grep -q "Tangkapan layar" "$HOME/tombol.txt" && break; sleep 2; done; screencapture -x "$H/kabar.png"; ls -l "$HOME/Pictures/Android Polos"; cp "$HOME/Pictures/Android Polos/"*.png "$H/"; grep Tangkapan "$HOME/tombol.txt"
 echo "suara awal: $(suara)"; tekan asli-Besarkansuara; tekan asli-Besarkansuara; echo "suara naik: $(suara)"; tekan asli-Kecilkansuara; echo "suara turun: $(suara)"
 echo "daya awal: $(layar)"; tekan asli-Tomboldaya; echo "daya mati: $(layar)"; tekan asli-Tomboldaya; echo "daya nyala: $(layar)"
 tekan asli-Kembali; tekan asli-Beranda; tekan asli-Aplikasiterakhir; tekan asli-Putarlayar; tekan asli-Lainnya
