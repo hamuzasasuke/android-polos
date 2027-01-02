@@ -61,9 +61,19 @@ mulai2() { "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metri
 henti() { "$A" shell sync; "$A" emu kill; for i in $(seq 170); do pgrep qemu-system >/dev/null || break; sleep 1; done; pkill -9 qemu-system; sleep 2; }
 rekam() { timeout 6 "$A" shell getevent -l $D0 > "$H/r.txt" & sleep 1; "$@" 2>&1 | tail -3; sleep 5; echo "   peristiwa: $(grep -oE "(MT_SLOT|TRACKING_ID) +[0-9a-f]+" "$H/r.txt" | sed -E 's/TRACKING_ID/ID/; s/MT_SLOT/SLOT/; s/ +0*([0-9a-f])/=\1/' | tr '\n' ' ' | cut -c1-400)"; }
 satu3() { siapkan Phone; tikus; hasil "$1"; sisa; }
-"$A" emu rotate; sleep 8; satu3 sehat-tegak
-for c in bersih daya putar; do python3 /tmp/g/jari.py tinggal; sleep 1; satu3 tertinggal-$c
-  case $c in bersih) rekam python3 /tmp/g/jari.py bersih;; daya) "$A" shell input keyevent 223; sleep 3; "$A" shell input keyevent 224; sleep 2; "$A" shell wm dismiss-keyguard;; putar) "$A" shell input keyevent 3;; esac; sleep 2; satu3 sesudah-$c; done
-henti; mulai2 a; satu3 lanjut; rekam python3 /tmp/g/jari.py bersih; satu3 lanjut-sesudah-bersih
-"$A" shell input keyevent 223; sleep 3; "$A" shell input keyevent 224; sleep 2; "$A" shell wm dismiss-keyguard; satu3 lanjut-sesudah-daya; "$A" emu rotate; sleep 8; satu3 lanjut-diputar
-"$A" emu kill; sleep 5; exit 0
+laci() { # buka daftar aplikasi dengan usapan dua jari yang satu jarinya tidak terangkat
+  siapkan Phone; python3 /tmp/g/laci.py $(ke $((UW/2)) $((UH*55/100))) $(ke $((UW/2)) $((UH/5))) $1; sleep 3; }
+cat > /tmp/g/laci.py <<'X'
+import sys,time
+a=list(map(int,sys.argv[1:6])); src=open('/tmp/g/jari.py').read().split("if mode=='tinggal'")[0].replace('mode=sys.argv[1]','mode=0'); exec(src)
+x0,y0,x1,y1,lepas=a; d=40
+pos=lambda i: (x0+(x1-x0)*i//20,y0+(y1-y0)*i//20)
+for i in range(21): x,y=pos(i); k(T(1,x,y,1024),T(0,x+d,y+d,1024)) if i<3 else k(T(1,x,y,1024)); (k(T(0,x+d,y+d,0)) if i==3 else None); time.sleep(.012)
+if lepas: k(T(1,x1,y1,0))
+X
+buka() { # klik ikon di daftar yang sedang terbuka
+  set -- "$1" $(cari "$2"); IX=${2:-0}; IY=${3:-0}; PX=$(( IX * WIDTH / UW )); PY=$(( IY * HEIGHT / UH )); import -window root "$H/x-$1.png"; tikus; hasil "$1"; }
+for o in datar tegak; do laci 1; buka $o-laci-normal Settings; laci 0; buka $o-laci-jari-tertinggal Settings; sisa; for a in Phone Gmail; do siapkan $a; tikus; hasil "$o-layar-depan-$a"; done
+  [ $o = datar ] && { timeout 60 "$A" shell sync; "$A" reboot; sleep 20; for i in $(seq 80); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 40; siapkan Phone; tikus; hasil datar-sesudah-mulai-ulang; sisa; "$A" emu rotate; sleep 8; }; done
+henti; mulai2 a; for a in Phone Gmail; do siapkan $a; tikus; hasil "tegak-dibuka-lagi-$a"; done; sisa; "$A" emu rotate; sleep 8; siapkan Phone; tikus; hasil lalu-diputar-datar
+"$A" shell sync; "$A" reboot; sleep 20; for i in $(seq 80); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 40; siapkan Phone; tikus; hasil akhirnya-mulai-ulang; sisa; "$A" emu kill; sleep 5; exit 0
