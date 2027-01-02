@@ -49,6 +49,54 @@ static NSWindow *panel(void) {
   return nil;
 }
 
+// Pemberitahuan kecil di pojok jendela. Diklik untuk menampilkan berkasnya di Finder.
+@interface Kabar : NSPanel
+@property(copy) NSString *berkas;
+@end
+@implementation Kabar
+- (void)mouseDown:(NSEvent *)e { if (self.berkas) [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[ [NSURL fileURLWithPath:self.berkas] ]]; [self tutup]; }
+- (void)tutup { [self.parentWindow removeChildWindow:self]; [self orderOut:nil]; }
+@end
+static void kabari(NSString *teks, NSString *berkas) {
+  static Kabar *k; [k tutup];
+  NSWindow *w = jendelaAndroid(); if (!w) return;
+  NSTextField *l = [NSTextField labelWithString:teks]; l.textColor = NSColor.whiteColor; l.font = [NSFont systemFontOfSize:13 weight:NSFontWeightMedium]; [l sizeToFit];
+  NSRect f = NSMakeRect(NSMaxX(w.frame) - l.frame.size.width - 52, NSMinY(w.frame) + 24, l.frame.size.width + 28, 34);
+  k = [[Kabar alloc] initWithContentRect:f styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
+  k.releasedWhenClosed = NO; k.opaque = NO; k.backgroundColor = NSColor.clearColor; k.hasShadow = YES; k.berkas = berkas;
+  NSView *v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, f.size.width, 34)]; v.wantsLayer = YES; v.layer.cornerRadius = 17; v.layer.backgroundColor = [NSColor colorWithWhite:0.1 alpha:0.9].CGColor;
+  l.frameOrigin = NSMakePoint(14, 9); [v addSubview:l]; k.contentView = v;
+  [w addChildWindow:k ordered:NSWindowAbove];
+  Kabar *ini = k;
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [ini tutup]; });
+}
+// Menjalankan adb di latar; keluarannya ditulis ke berkas bila diminta.
+static void adb(NSArray *a, NSString *berkas, void (^selesai)(BOOL)) {
+  NSString *p = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"] stringByAppendingPathComponent:@"platform-tools/adb"];
+  dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+    NSTask *t = [NSTask new]; NSMutableDictionary *e = NSProcessInfo.processInfo.environment.mutableCopy; [e removeObjectForKey:@"DYLD_INSERT_LIBRARIES"];
+    t.executableURL = [NSURL fileURLWithPath:p ?: @"/nonexistent"]; t.arguments = [@[ @"-s", Serial ] arrayByAddingObjectsFromArray:a]; t.environment = e;
+    if (berkas) [NSFileManager.defaultManager createFileAtPath:berkas contents:nil attributes:nil];
+    t.standardInput = NSFileHandle.fileHandleWithNullDevice; t.standardError = NSFileHandle.fileHandleWithNullDevice;
+    t.standardOutput = berkas ? [NSFileHandle fileHandleForWritingAtPath:berkas] : NSFileHandle.fileHandleWithNullDevice;
+    NSDate *m = NSDate.date; BOOL ok = [t launchAndReturnError:nil];
+    while (ok && t.running && -m.timeIntervalSinceNow < 20) usleep(20000);
+    if (ok && t.running) { [t terminate]; ok = NO; } else if (ok) ok = t.terminationStatus == 0;
+    dispatch_async(dispatch_get_main_queue(), ^{ selesai(ok); });
+  });
+}
+static NSString *daftarJendela(void) {
+  NSMutableString *s = [NSMutableString stringWithFormat:@"modal='%@'", NSApp.modalWindow.title ?: @"-"];
+  for (NSWindow *x in NSApp.windows) if (x.visible) [s appendFormat:@" ['%@' %@ %@]", x.title, x.className, NSStringFromRect(x.frame)];
+  return s;
+}
+static BOOL tampak(NSString *judul) { for (NSWindow *x in NSApp.windows) if (x.visible && [x.title localizedCaseInsensitiveContainsString:judul]) return YES; return NO; }
+// Jendela panel milik emulator, untuk memanggil fungsinya langsung tanpa klik tiruan.
+static void *panelEmulator(void) {
+  void *(*jendela)(void) = simbol("__ZN16EmulatorQtWindow11getInstanceEv"); void *(*alat)(void *) = simbol("__ZNK16EmulatorQtWindow10toolWindowEv");
+  void *j = jendela ? jendela() : NULL; return j && alat ? alat(j) : NULL;
+}
+
 @interface TombolAndroid : NSTitlebarAccessoryViewController
 @end
 @implementation TombolAndroid
@@ -57,7 +105,8 @@ static NSWindow *panel(void) {
   NSArray *daftar = @[
     @[ @"arrowtriangle.backward", @"Kembali", @346.5, @4 ], @[ @"circle", @"Beranda", @390.5, @3 ], @[ @"square", @"Aplikasi terakhir", @434.5, @187 ],
     @[ @"speaker.minus", @"Kecilkan suara", @126, @25 ], @[ @"speaker.plus", @"Besarkan suara", @82, @24 ], @[ @"rotate.left", @"Putar layar", @259, @0 ],
-    @[ @"camera", @"Tangkapan layar", @171, @0 ], @[ @"power", @"Tombol daya", @38.5, @26 ], @[ @"ellipsis", @"Lainnya", @478.5, @0 ],
+    @[ @"camera.viewfinder", @"Tangkapan layar", @171, @0 ],
+    @[ @"mappin.and.ellipse", @"Lokasi", @0, @0 ], @[ @"power", @"Tombol daya", @38.5, @26 ], @[ @"ellipsis", @"Lainnya", @478.5, @0 ],
   ];
   const CGFloat l = 27, t = 28;
   NSView *v = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, l * daftar.count + 8, t)];
@@ -76,6 +125,12 @@ static NSWindow *panel(void) {
 - (void)tekan:(NSButton *)b {
   NSInteger kode = b.identifier.integerValue;
   int langsung = kode == 4 ? 158 : kode == 3 ? 102 : kode == 187 ? 580 : kode == 25 ? 114 : kode == 24 ? 115 : kode == 26 ? 116 : 0;
+  if ([b.toolTip isEqual:@"Putar layar"]) { [self putar:b]; return; }
+  if ([b.toolTip isEqual:@"Tangkapan layar"]) { [self tangkap]; return; }
+  if ([b.toolTip isEqual:@"Lainnya"]) { [self lainnya:b]; return; }
+  if ([b.toolTip isEqual:@"Lokasi"]) {
+    [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"id.pribadi.androidpolos.lokasi" object:nil userInfo:nil deliverImmediately:YES]; return;
+  }
   if (langsung && ketuk(langsung)) { catat([b.toolTip stringByAppendingString:@": dikirim langsung"]); [jendelaAndroid() makeKeyWindow]; return; }
   NSString *adb = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"] stringByAppendingPathComponent:@"platform-tools/adb"];
   if (!kode || !adb || ![NSFileManager.defaultManager isExecutableFileAtPath:adb]) { [self lewatPanel:b]; return; }
@@ -95,7 +150,50 @@ static NSWindow *panel(void) {
     if (!ok) dispatch_async(dispatch_get_main_queue(), ^{ [self lewatPanel:b]; });
   });
 }
-// Cadangan, dan satu-satunya jalur untuk tombol milik emulator: menekan tombol asli pada panel yang tak terlihat.
+- (void)putar:(NSButton *)b {
+  NSWindow *w = jendelaAndroid(); BOOL tegak = NSHeight(w.contentView.frame) > NSWidth(w.contentView.frame);
+  perintah(@"settings put system accelerometer_rotation 1");  // tanpa putar otomatis, Android tidak ikut berputar
+  BOOL (^berputar)(void) = ^{ return (BOOL)((NSHeight(w.contentView.frame) > NSWidth(w.contentView.frame)) != tegak); };
+  void (*f)(void *) = simbol("__ZN10ToolWindow29on_prev_layout_button_clickedEv"); void *p = panelEmulator();
+  if (f && p) f(p);
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 1200 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+    if (berputar()) { catat(@"Putar layar: berhasil"); return; }
+    catat([@"Putar layar: jalur langsung tidak berputar, memakai konsol. " stringByAppendingString:daftarJendela()]);
+    adb(@[ @"emu", @"rotate" ], nil, ^(BOOL ok) {
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ catat([NSString stringWithFormat:@"Putar layar: konsol ok=%d berputar=%d", ok, berputar()]); });
+    });
+  });
+}
+- (void)tangkap {
+  NSString *f = [NSSearchPathForDirectoriesInDomains(NSPicturesDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Android Polos"];
+  [NSFileManager.defaultManager createDirectoryAtPath:f withIntermediateDirectories:YES attributes:nil error:nil];
+  NSDateFormatter *t = [NSDateFormatter new]; t.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]; t.dateFormat = @"yyyy-MM-dd HH.mm.ss";
+  f = [f stringByAppendingPathComponent:[NSString stringWithFormat:@"Android %@.png", [t stringFromDate:NSDate.date]]];
+  adb(@[ @"exec-out", @"screencap", @"-p" ], f, ^(BOOL ok) {
+    NSImage *g = ok ? [[NSImage alloc] initWithContentsOfFile:f] : nil;
+    catat([NSString stringWithFormat:@"Tangkapan layar: %@", g ? f : @"gagal"]);
+    if (!g) { [NSFileManager.defaultManager removeItemAtPath:f error:nil]; kabari(@"Tangkapan layar gagal. Tunggu sampai Android selesai menyala.", nil); return; }
+    [NSPasteboard.generalPasteboard clearContents]; [NSPasteboard.generalPasteboard writeObjects:@[ g ]];
+    kabari(@"Tersimpan di Pictures dan disalin. Klik untuk membuka.", f);
+  });
+}
+- (void)lainnya:(NSButton *)b {
+  void *p = panelEmulator(); void (*f)(void *) = simbol("__ZN10ToolWindow22on_more_button_clickedEv"); void (*g)(void *, int) = simbol("__ZN10ToolWindow25showOrRaiseExtendedWindowE18ExtendedWindowPane");
+  if (!p || !g) { [self lewatPanel:b]; return; }
+  if (f && !tampak(@"Extended")) f(p);
+  dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 700 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+    if (!tampak(@"Extended")) g(p, 0);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 700 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{
+      for (NSWindow *x in NSApp.windows) if (x.visible && [x.title localizedCaseInsensitiveContainsString:@"Extended"]) {
+        NSRect l = (jendelaAndroid().screen ?: NSScreen.mainScreen).visibleFrame;  // jangan sampai terbuka di luar layar
+        if (!NSContainsRect(l, x.frame)) [x setFrameOrigin:NSMakePoint(NSMidX(l) - x.frame.size.width / 2, NSMidY(l) - x.frame.size.height / 2)];
+        [x makeKeyAndOrderFront:nil];
+      }
+      catat([NSString stringWithFormat:@"Lainnya: terbuka=%d %@", tampak(@"Extended"), daftarJendela()]);
+    });
+  });
+}
+// Cadangan: menekan tombol asli pada panel yang tak terlihat.
 - (void)lewatPanel:(NSButton *)b {
   NSWindow *p = panel(), *w = nil;
   for (NSWindow *x in NSApp.windows) if (milikAndroid(x)) w = x;

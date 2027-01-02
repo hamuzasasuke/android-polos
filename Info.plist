@@ -13,6 +13,7 @@
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSCameraUsageDescription</key><string>Dipakai sebagai kamera di dalam Android.</string>
 <key>NSMicrophoneUsageDescription</key><string>Dipakai bila aplikasi di dalam Android merekam suara.</string>
 <key>NSLocalNetworkUsageDescription</key><string>Dipakai untuk jaringan di dalam Android.</string>
 </dict></plist>

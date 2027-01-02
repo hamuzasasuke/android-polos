@@ -19,7 +19,7 @@ kamera() { # belakang depan
   "$A" shell am start -a android.media.action.STILL_IMAGE_CAMERA > /dev/null; sleep 12; "$A" exec-out screencap -p > "$H/kamera-$1-$2-belakang.png"
   echo "  depan layar: $("$A" shell dumpsys window | grep mCurrentFocus | tail -1)"; echo "  crash: $("$A" logcat -d | grep -cE 'FATAL EXCEPTION')"; "$A" logcat -d | grep -A4 'FATAL EXCEPTION' | head -6
   "$A" shell am force-stop ${P%%/*}; "$A" shell am start -a android.media.action.STILL_IMAGE_CAMERA --ei android.intent.extras.CAMERA_FACING 1 --ez android.intent.extra.USE_FRONT_CAMERA true > /dev/null; sleep 10; "$A" exec-out screencap -p > "$H/kamera-$1-$2-depan.png"; "$A" shell dumpsys media.camera | grep -E "Camera ID: |client" | head -4; }
-kamera none emulated; "$A" shell input keyevent 3
+kamera none emulated; echo "fitur: $("$A" shell pm list features | grep -i camera | tr -d "\r" | tr "\n" " ")"; "$A" shell input keyevent 3
 SD=/usr/local/lib/android/sdk; BT=$(ls -d $SD/build-tools/3[4-9]* | sort -V | tail -1); PL=$(ls -d $SD/platforms/android-3[4-6] | sort -V | tail -1); W=/tmp/apk; mkdir -p $W/src/id/uji/lok $W/o
 cat > $W/src/id/uji/lok/A.java <<'X'
 package id.uji.lok;

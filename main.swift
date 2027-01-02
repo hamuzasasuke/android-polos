@@ -1,5 +1,6 @@
 // Android Polos: memasang (sekali) lalu membuka Android resmi dari Google, dan memperbarui dirinya dari GitHub.
 import AppKit
+import AVFoundation
 import CryptoKit
 
 let env = ProcessInfo.processInfo.environment
@@ -89,6 +90,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   var sibuk = false        // sedang memasang atau memperbarui
   var android: Process?
   var menungguUpdate = false
+  var layarTertunda = false
   var pakaiTombol = true   // dimatikan bila emulator menolak pustaka jendela
 
   // ---------- tampilan
@@ -132,6 +134,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     let m = NSMenu()
     m.addItem(withTitle: "Tampilkan Android", action: #selector(tampilkan), keyEquivalent: "").target = self
     m.addItem(withTitle: "Get Update", action: #selector(getUpdate), keyEquivalent: "").target = self
+    m.addItem(withTitle: "Lokasi", action: #selector(bukaLokasi), keyEquivalent: "").target = self
     m.addItem(withTitle: "Naik ke \(generasi)", action: #selector(naikManual), keyEquivalent: "").target = self
     m.addItem(withTitle: "Kembali ke Android Sebelumnya", action: #selector(kembaliManual), keyEquivalent: "").target = self
     m.delegate = self
@@ -140,6 +143,40 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     m.addItem(.separator())
     m.addItem(withTitle: "Versi \(versi)", action: nil, keyEquivalent: "")
     s.menu = m; ikonMenu = s
+  }
+
+  // ---------- kamera dan perubahan perangkat
+  let lokasi = Lokasi()
+  @objc func bukaLokasi() { lokasi.tampilkan() }
+  var berkasPerangkat: String { avd + "/polos.avd/config.ini" }
+  var adaSnapshot: Bool { fm.fileExists(atPath: avd + "/polos.avd/snapshots/default_boot") }
+  var kameraBelumDiatur: Bool { !fm.fileExists(atPath: root + "/.kamera") }
+  /// Kamera Mac menjadi kamera depan. Tanpa kamera atau tanpa izin, dipakai gambar tiruan supaya aplikasi kamera tidak crash.
+  func aturKamera() {
+    let tunggu = DispatchSemaphore(value: 0); var boleh = false
+    if uji != nil { tunggu.signal() } else { AVCaptureDevice.requestAccess(for: .video) { boleh = $0; tunggu.signal() } }
+    tunggu.wait()
+    let daftar = keluaran(sdk + "/emulator/emulator", ["-webcam-list"], batas: 20)
+    let depan = boleh && daftar.contains("webcam0") ? "webcam0" : "emulated"
+    guard var isi = try? String(contentsOfFile: berkasPerangkat, encoding: .utf8) else { return }
+    for (k, v) in [("hw.camera.back", "none"), ("hw.camera.front", depan)] { if let l = baris(isi, k) { isi = isi.replacingOccurrences(of: "\(k)=\(l)", with: "\(k)=\(v)") } }
+    try? isi.write(toFile: berkasPerangkat, atomically: true, encoding: .utf8)
+    fm.createFile(atPath: root + "/.kamera", contents: Data((depan + "\n" + daftar).utf8))
+    catat("KAMERA \(depan)")
+  }
+  /// Kamera atau ukuran layar hanya bisa berubah saat Android menyala dari awal, jadi datanya disimpan dulu dan pengguna ditanya.
+  func cekPerangkat() {
+    guard !sibuk, !generasiLama, android != nil, kameraBelumDiatur || layarTertunda else { return }
+    sibuk = true
+    DispatchQueue.global().async {
+      for _ in 0..<(uji != nil ? 1 : 60) where adb(["shell", "getprop", "sys.boot_completed"], batas: 8) != "1" { Thread.sleep(forTimeInterval: 3) }
+      let kamera = self.kameraBelumDiatur
+      let ya = DispatchQueue.main.sync { self.tanya(kamera ? "Aktifkan kamera?" : "Ukuran layar Mac berubah", "Android akan ditutup lalu dibuka lagi supaya \(kamera ? "kamera Mac bisa dipakai" : "pas dengan layar ini"). Simpan dulu permainan yang sedang berjalan. Data Anda tetap aman.", [kamera ? "Aktifkan" : "Sesuaikan", "Nanti"]) == 0 }
+      guard ya else { DispatchQueue.main.async { self.sibuk = false; if self.menungguUpdate { NSApp.terminate(nil) } }; return }
+      if kamera { self.aturKamera() }
+      let tertutup = self.tutupAndroid(simpan: true)
+      DispatchQueue.main.async { self.sibuk = false; self.menungguUpdate = false; if tertutup { self.bukaAndroid(dariAwal: true) } }
+    }
   }
 
   // ---------- trackpad dan pintasan
@@ -165,6 +202,8 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
       _ = tanya("Mac ini memakai chip Intel", "Android Polos butuh Mac dengan chip M-series.", ["OK"]); NSApp.terminate(nil); return
     }
     pasangMenu()
+    lokasi.mulai()
+    DistributedNotificationCenter.default().addObserver(forName: .init("id.pribadi.androidpolos.lokasi"), object: nil, queue: .main) { _ in self.bukaLokasi() }
     if fm.fileExists(atPath: root + "/.terpasang-1"), paket.prefix(2).allSatisfy({ fm.fileExists(atPath: $0.penanda) }), fm.fileExists(atPath: sdk + "/" + citraAktif() + "system.img") {
       rapikanCadangan()
       bukaAndroid(); cekUpdate(manual: false) }
@@ -278,6 +317,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
       try isi.replacingOccurrences(of: "@CORE@", with: "\(core)").replacingOccurrences(of: "@RAM@", with: gb >= 24 ? "8192" : gb >= 16 ? "6144" : "3072")
         .write(toFile: ini, atomically: true, encoding: .utf8)
     }
+    aturKamera()
     try? fm.removeItem(atPath: tmp)
     fm.createFile(atPath: root + "/.terpasang-1", contents: nil)
     maju(1, "Selesai")
@@ -286,7 +326,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   // ---------- menjalankan Android
   /// Menyamakan perbandingan layar Android dengan ruang jendela di layar Mac, supaya jendela yang diperbesar tidak menyisakan celah.
   /// Mengembalikan true bila ukurannya berubah, sehingga Android harus menyala dari awal (data tetap ada).
-  func sesuaikanLayar() -> Bool {
+  func sesuaikanLayar(terapkan: Bool) -> Bool {
     let ini = avd + "/polos.avd/config.ini"
     guard let layar = NSScreen.main ?? NSScreen.screens.first, var isi = try? String(contentsOfFile: ini, encoding: .utf8) else { return false }
     let judul = NSWindow.frameRect(forContentRect: NSRect(x: 0, y: 0, width: 800, height: 500), styleMask: [.titled, .closable, .miniaturizable, .resizable]).height - 500
@@ -295,6 +335,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     func nilai(_ k: String) -> String? { isi.split(separator: "\n").first { $0.hasPrefix(k + "=") }.map { String($0.dropFirst(k.count + 1)) } }
     guard let l = nilai("hw.lcd.width").flatMap({ Int($0) }), let t = nilai("hw.lcd.height").flatMap({ Int($0) }), t > 0 else { return false }
     if abs(CGFloat(l) / CGFloat(t) / rasio - 1) < 0.006 { return false }
+    if !terapkan { return true }
     for (k, v) in [("hw.lcd.width", "\(lebar)"), ("hw.lcd.height", "\(tinggi)"), ("skin.name", "\(lebar)x\(tinggi)")] {
       if let lama = nilai(k) { isi = isi.replacingOccurrences(of: "\(k)=\(lama)", with: "\(k)=\(v)") }
     }
@@ -307,7 +348,9 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     }
     let t = Process(); t.executableURL = URL(fileURLWithPath: sdk + "/emulator/emulator")
     t.arguments = ["-avd", "polos", "-gpu", "host", "-no-metrics", "-feature", "QtRawKeyboardInput"] + (uji != nil ? (env["ANDROIDPOLOS_ARG"] ?? "").split(separator: " ").map(String.init) : [])
-    let berubah = sesuaikanLayar()
+    // Dengan snapshot yang tersimpan, perubahan layar ditunda sampai datanya sempat disimpan (lihat cekPerangkat).
+    layarTertunda = adaSnapshot && !dariAwal && sesuaikanLayar(terapkan: false)
+    let berubah = layarTertunda ? false : sesuaikanLayar(terapkan: true)
     if berubah || dariAwal { t.arguments?.append("-no-snapshot-load") }
     t.currentDirectoryURL = URL(fileURLWithPath: rumah)
     var e = env
@@ -336,7 +379,7 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
       }
       self.selesai()
     } }
-    do { try t.run(); android = t; catat("ANDROID DIJALANKAN"); DispatchQueue.main.asyncAfter(deadline: .now() + (uji != nil ? 6 : 25)) { if self.android != nil && !self.sibuk { self.cekTrackpad(); self.cekGenerasi(manual: false) } } }
+    do { try t.run(); android = t; catat("ANDROID DIJALANKAN"); DispatchQueue.main.asyncAfter(deadline: .now() + (uji != nil ? 6 : 25)) { if self.android != nil && !self.sibuk { self.cekTrackpad(); self.cekGenerasi(manual: false); self.cekPerangkat() } } }
     catch { _ = tanya("Android gagal dibuka", error.localizedDescription, ["OK"]); selesai() }
   }
   func pantau(_ a: NSRunningApplication) {

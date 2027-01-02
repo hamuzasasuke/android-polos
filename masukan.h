@@ -9,6 +9,7 @@ BOOL kirimKode(int kodeLinux, BOOL turun);
 BOOL ketuk(int kodeLinux);
 void perintah(NSString *perintahAndroid);
 BOOL tigaJariAktif(void);
+void *simbol(const char *nama);
 // dipakai juga oleh pengujian
 void gulirMulai(NSPoint p);
 void gulirGerak(NSRect layar, CGFloat dx, CGFloat dy);

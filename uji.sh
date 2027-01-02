@@ -30,6 +30,10 @@ buka; sleep 20; cat "$U/catatan.txt"; screencapture -x "$U/3-versi-baru.png"
 lulus "versi baru terbuka" 'grep -q "MULAI $KINI" "$U/catatan.txt"'
 lulus "versi baru tahu sudah terbaru" 'grep -q "CEK $KINI" "$U/catatan.txt" && ! grep -q "TANYA.*tersedia" "$U/catatan.txt"'
 lulus "Android dijalankan" 'grep -q "ANDROID DIJALANKAN" "$U/catatan.txt"'
+osascript -l JavaScript -e 'ObjC.import("Foundation"); $.NSDistributedNotificationCenter.defaultCenter.postNotificationNameObjectUserInfoDeliverImmediately("id.pribadi.androidpolos.lokasi", $(), $(), true); delay(1)'
+sleep 14; screencapture -x "$U/4-lokasi.png"
+lulus "lokasi bisa dikunci dari tombol" 'grep -q "LOKASI DIKUNCI" "$U/catatan.txt"'
+lulus "kamera diatur saat pemasangan" 'grep -q "^hw.camera.front=emulated" "$HOME/AndroidPolos/avd/polos.avd/config.ini" && [ -f "$HOME/AndroidPolos/.kamera" ]'
 if [ -n "${PALSU:-}" ]; then  # Android 16 lama: naik ke generasi baru, tidak menyala (tiruan), lalu kembali otomatis
   pkill -f AndroidPolos/sdk/emulator; sleep 2; pkill -x AndroidPolos; sleep 2; R="$HOME/AndroidPolos"; C="$R/avd/polos.avd"
   mkdir -p "$R/sdk/system-images/android-36/google_apis_playstore/arm64-v8a"; echo lama > "$R/sdk/system-images/android-36/google_apis_playstore/arm64-v8a/system.img"

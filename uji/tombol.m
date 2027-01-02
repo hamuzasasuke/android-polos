@@ -115,6 +115,7 @@ __attribute__((constructor)) static void mulai(void) {
             CGEventPost(kCGHIDEventTap, e); CFRelease(e);
           });
       }
+      if ([s isEqual:@"sembunyikan-panel"]) for (NSWindow *x in NSApp.windows) if ([x.className isEqual:@"QNSPanel"] && x.frame.size.width < 90) [x orderOut:nil];
       if ([s isEqual:@"tepi"]) {  // kursor ke tepi atas, supaya baris judul muncul saat layar penuh
         CGFloat x = NSMidX(w.screen.frame);
         for (int i = 0; i < 20; i++)

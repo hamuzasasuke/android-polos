@@ -2,7 +2,7 @@ name: Coba rakit dan pasang
 on:
   push:
     branches-ignore: [main]
-    paths: ['main.swift', 'rakit.sh', 'uji.sh', 'perangkat.ini']
+    paths: ['main.swift', 'rakit.sh', 'uji.sh', 'perangkat.ini', 'lokasi.swift']
 permissions:
   contents: read
 jobs:

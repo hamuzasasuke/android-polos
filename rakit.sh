@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 V=${1:-$(sed -n 1p versi.txt)}; K=${2:-$(sed -n 2p versi.txt)}; N="Android-Polos-$V-Mac-Apple-Silicon"
 W=$(mktemp -d); A="$W/Android Polos.app"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources" keluar
-for a in arm64 x86_64; do swiftc -O -target $a-apple-macos12.0 -o "$W/$a" main.swift; done  # x86_64 hanya untuk pengujian dan pesan di Mac Intel
+for a in arm64 x86_64; do swiftc -O -target $a-apple-macos12.0 -o "$W/$a" main.swift lokasi.swift; done  # x86_64 hanya untuk pengujian dan pesan di Mac Intel
 lipo -create "$W/arm64" "$W/x86_64" -output "$A/Contents/MacOS/AndroidPolos"
 sed "s/@VERSI@/$V/; s/@KODE@/$K/" Info.plist > "$A/Contents/Info.plist"; plutil -lint "$A/Contents/Info.plist"
 clang -dynamiclib -fobjc-arc -arch arm64 -arch x86_64 -mmacosx-version-min=12.0 -framework AppKit -o "$A/Contents/Resources/jendela.dylib" jendela.m masukan.m

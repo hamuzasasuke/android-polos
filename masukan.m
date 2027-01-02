@@ -22,7 +22,7 @@ enum { TOMBOL_TURUN = 0, TOMBOL_NAIK = 1, SENTUH_MULAI = 29, SENTUH_SELESAI = 30
 static void *(*ambilJendela)(void);
 static void (*antrekan)(void *, SkinEvent);
 
-static void *simbol(const char *nama) {
+void *simbol(const char *nama) {
   const struct mach_header_64 *h = (const void *)_dyld_get_image_header(0);
   intptr_t geser = _dyld_get_image_vmaddr_slide(0);
   const struct symtab_command *st = NULL; const struct segment_command_64 *le = NULL;
@@ -199,6 +199,7 @@ static BOOL tombol(NSEvent *e) {
 }
 
 // ---------- gulir dan cubit
+static const CGFloat KepekaanGulir = 0.25;  // jarak gulir dibanding gerakan jari di trackpad
 static NSRect layar(NSWindow *w) { return w.contentView.bounds; }
 static NSPoint letak(NSEvent *e, NSWindow *w) {
   NSPoint p = [w.contentView convertPoint:[w convertPointFromScreen:NSEvent.mouseLocation] fromView:nil];
@@ -240,8 +241,13 @@ static BOOL gulir(NSEvent *e, NSWindow *w) {
   }
   if (e.phase & (NSEventPhaseBegan | NSEventPhaseChanged)) {
     if (e.scrollingDeltaX == 0 && e.scrollingDeltaY == 0) return YES;
-    if (!menggulir) gulirMulai(letak(e, w));
-    gulirGerak(layar(w), e.scrollingDeltaX, e.scrollingDeltaY);
+    CGFloat dx = e.scrollingDeltaX * KepekaanGulir, dy = e.scrollingDeltaY * KepekaanGulir;
+    if (!menggulir) {
+      gulirMulai(letak(e, w));
+      // Android mengabaikan 8 dp pertama. Jarak itu dilewati sekaligus, supaya gulir pelan tetap langsung terasa.
+      if (fabs(e.scrollingDeltaX) > fabs(e.scrollingDeltaY)) dx += copysign(9, dx); else dy += copysign(9, dy);
+    }
+    gulirGerak(layar(w), dx, dy);
   } else if (e.phase & (NSEventPhaseEnded | NSEventPhaseCancelled)) gulirSelesai();
   return YES;
 }

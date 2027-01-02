@@ -44,3 +44,8 @@ tiga jari ke atas. Cmd+Q tetap menutup Android Polos.
 
 TIDAK ADA PADANANNYA DI ANDROID BIASA
 Cmd+W (Samsung DeX), Cmd+J (Samsung Tips), Cmd+angka (taskbar Samsung).
+
+TOMBOL DI BARIS JUDUL
+Tangkapan layar              Disimpan di Pictures/Android Polos dan disalin
+Lokasi                       Memilih dan mengunci lokasi Android
+Lainnya                      Pengaturan tambahan emulator
