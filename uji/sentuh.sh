@@ -10,27 +10,6 @@ sed -e 's/@CORE@/4/; s/@RAM@/6144/; s/arm64-v8a/x86_64/; s/=arm64/=x86_64/; s/32
 export ANDROID_HOME="$S" ANDROID_SDK_ROOT="$S" ANDROID_AVD_HOME="$S/avd"; A="$S/platform-tools/adb"
 sudo apt-get -qq update >/dev/null; sudo apt-get -qq install -y xvfb openbox xdotool imagemagick libxcb-cursor0 libxkbcommon-x11-0 libxcb-xinerama0 libpulse0 >/dev/null 2>&1
 export DISPLAY=:7; Xvfb :7 -screen 0 2300x2200x24 >/dev/null 2>&1 & sleep 2; export DISPLAY=:7; openbox >/dev/null 2>&1 & sleep 1
-cat > /tmp/sentuh.c <<'X'
-#define _GNU_SOURCE
-#include <dlfcn.h>
-#include <pthread.h>
-#include <stdint.h>
-#include <stdio.h>
-#include <string.h>
-#include <unistd.h>
-typedef struct { uint32_t layar; int32_t id, tekanan, arah, x, y, xg, yg, besar, kecil; _Bool lewati; int32_t isi; int32_t jenis; int32_t akhir; } E;
-_Static_assert(sizeof(E) == 56, "E");
-static void *(*ambil)(void); static void (*antre)(void *, E);
-static void kirim(int jenis, int id, int x, int y, int besar) { E k = {0}; k.id = id; k.tekanan = jenis == 30 ? 0 : 1024; k.x = k.xg = x; k.y = k.yg = y; k.besar = k.kecil = besar; k.jenis = jenis; antre(ambil(), k); }
-static void *kerja(void *z) {  // berkas perintah: x0 y0 x1 y1 langkah ukuran id
-  ambil = (void *)dlsym(RTLD_DEFAULT, "_ZN16EmulatorQtWindow11getInstanceEv"); antre = (void *)dlsym(RTLD_DEFAULT, "_ZN16EmulatorQtWindow14queueSkinEventE9SkinEvent");
-  FILE *l = fopen("/tmp/sentuh.txt", "a"); fprintf(l, "SENTUH siap %p %p\n", ambil, antre); fclose(l); if (!ambil || !antre) return NULL;
-  for (;; usleep(100000)) { int a, b, c, d, n, u, id; FILE *f = fopen("/tmp/perintah", "r"); if (!f) continue; int m = fscanf(f, "%d %d %d %d %d %d %d", &a, &b, &c, &d, &n, &u, &id); fclose(f); if (m != 7) continue; unlink("/tmp/perintah");
-    kirim(29, id, a, b, u); for (int i = 1; i <= n; i++) { usleep(10000); kirim(31, id, a + (c - a) * i / n, b + (d - b) * i / n, u); } if (!n) usleep(80000); kirim(30, id, c, d, u); }
-}
-__attribute__((constructor)) static void mulai(void) { char p[500] = {0}; if (readlink("/proc/self/exe", p, 499) > 0 && strstr(p, "qemu-system")) { pthread_t t; pthread_create(&t, NULL, kerja, NULL); } }
-X
-gcc -shared -fPIC -o /tmp/sentuh.so /tmp/sentuh.c -lpthread -ldl; sudo cp /tmp/sentuh.so /usr/local/lib/sentuh.so; echo /usr/local/lib/sentuh.so | sudo tee /etc/ld.so.preload
 export ANDROID_EMULATOR_WAIT_TIME_BEFORE_KILL=150; "$A" start-server; sleep 2; ls ~/.android
 "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio -no-snapshot > "$H/emulator.txt" 2>&1 &
 for i in $(seq 120); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 45
@@ -43,11 +22,16 @@ cari() { "$A" shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$A" shell c
 import re,sys
 t=sys.stdin.read(); m=re.findall(r"text=\"%s\"[^>]*?bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\""%sys.argv[1],t)
 if m: a,b,c,d=map(int,m[-1]); print((a+c)//2,(b+d)//2)' "$1"; }
-siapkan() { "$A" shell input keyevent 3; sleep 2.5; U=$("$A" shell dumpsys window displays | grep -oE "cur=[0-9]+x[0-9]+" | head -1 | cut -d= -f2); eval $(xdotool getwindowgeometry --shell $W); set -- $(cari "$1"); PX=$(( ${1:-0} * WIDTH / ${U%x*} )); PY=$(( ${2:-0} * HEIGHT / ${U#*x} )); }
-hasil() { sleep 4; F=$("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | grep -oE "[a-z.]+/[A-Za-z.]+" | head -1); case "$F" in *nexuslauncher*|'') S2="TIDAK TERBUKA";; *) S2=TERBUKA;; esac; echo "== $1 di $PX,$PY: $S2 ($F) besar=$(grep -oE "TOUCH_MAJOR +[0-9a-f]+" "$H/ge.txt" | tail -1 | tr -s ' ')"; "$A" exec-out screencap -p > "$H/$(echo "$1" | tr ' ' '-').png"; }
-ketuk() { timeout 4 "$A" shell getevent -l > "$H/ge.txt" & sleep 1; echo "$PX $PY $PX $PY 0 $1 $2" > /tmp/perintah; }
-tikus() { timeout 4 "$A" shell getevent -l > "$H/ge.txt" & sleep 1; xdotool mousemove $((X + PX)) $((Y - 20 + PY)); sleep 0.2; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; }
-gulir() { echo "$((WIDTH/2)) $((HEIGHT/3)) $((WIDTH/2 + 60)) $((HEIGHT/3)) 15 $1 101" > /tmp/perintah; sleep 2; }
-cat /tmp/sentuh.txt
-babak() { for app in Phone Gmail Photos; do siapkan $app; tikus; hasil "$1 tikus $app"; for u in 20 1280 400; do siapkan $app; ketuk $u 100; hasil "$1 sentuh-$u $app"; done; siapkan $app; gulir 20; tikus; hasil "$1 tikus-sesudah-gulir-20 $app"; siapkan $app; gulir 1280; tikus; hasil "$1 tikus-sesudah-gulir-1280 $app"; done; }
-babak datar; "$A" emu rotate; sleep 8; babak tegak; "$A" emu kill; sleep 5; exit 0
+D0=$("$A" shell getevent -pl | tr -d '\r' | awk '/add device/{d=$NF} /virtio_input_multi_touch_1"/{print d}'); echo "== alat sentuh: $D0 $("$A" shell ls -l $D0)"
+siapkan() { "$A" shell input keyevent 3; sleep 2.5; U=$("$A" shell dumpsys window displays | grep -oE "cur=[0-9]+x[0-9]+" | head -1 | cut -d= -f2); R=$("$A" shell dumpsys window displays | grep -oE "mCurrentRotation=ROTATION_[0-9]+" | head -1 | cut -d_ -f2); eval $(xdotool getwindowgeometry --shell $W); set -- $(cari "$1"); IX=${1:-0}; IY=${2:-0}; UW=${U%x*}; UH=${U#*x}; PX=$(( IX * WIDTH / UW )); PY=$(( IY * HEIGHT / UH )); }
+mentah() { # x y layar -> RX RY
+  case $R in 0) RX=$(($1 * 32767 / UW)); RY=$(($2 * 32767 / UH));; 270) RX=$(($2 * 32767 / UH)); RY=$((32767 - $1 * 32767 / UW));; 90) RX=$((32767 - $2 * 32767 / UH)); RY=$(($1 * 32767 / UW));; 180) RX=$((32767 - $1 * 32767 / UW)); RY=$((32767 - $2 * 32767 / UH));; esac; }
+# Urutan peristiwa sama dengan rekaman dari Mac: TRACKING_ID 57, PRESSURE 58, X 53, Y 54, MAJOR 48, MINOR 49
+turun() { mentah $1 $2; echo "sendevent $D0 3 47 0; sendevent $D0 3 57 0; sendevent $D0 3 58 1024; sendevent $D0 3 53 $RX; sendevent $D0 3 54 $RY; sendevent $D0 3 48 $3; sendevent $D0 3 49 $3; sendevent $D0 0 0 0;"; }
+naik() { echo "sendevent $D0 3 58 0; sendevent $D0 3 57 4294967295; sendevent $D0 0 0 0;"; }
+ketuk() { timeout 5 "$A" shell getevent -l $D0 > "$H/ge.txt" & sleep 1; "$A" shell "$(turun $IX $IY $1) $(naik)"; }
+gulir() { local c="$(turun $((UW/2)) $((UH/3)) $1)"; for i in 1 2 3 4 5 6; do mentah $((UW/2 + i*12)) $((UH/3)); c+="sendevent $D0 3 53 $RX; sendevent $D0 3 54 $RY; sendevent $D0 0 0 0;"; done; "$A" shell "$c $(naik)"; sleep 2; }
+tikus() { timeout 5 "$A" shell getevent -l $D0 > "$H/ge.txt" & sleep 1; xdotool mousemove $((X + PX)) $((Y - 20 + PY)); sleep 0.2; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; }
+hasil() { sleep 4; F=$("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | grep -oE "[a-z.]+/[A-Za-z.]+" | head -1); case "$F" in *nexuslauncher*|'') S2="TIDAK TERBUKA";; *) S2=TERBUKA;; esac; echo "== $1 di $IX,$IY: $S2 ($F) $(grep -oE "(TOUCH_MAJOR|POSITION_[XY]) +[0-9a-f]+" "$H/ge.txt" | tr -s ' ' | tr '\n' ' ')"; "$A" exec-out screencap -p > "$H/$(echo "$1" | tr ' ' '-').png"; }
+babak() { for app in Phone Gmail Photos; do siapkan $app; tikus; hasil "$1 tikus $app"; for u in 20 1280 400; do siapkan $app; ketuk $u; hasil "$1 sentuh-$u $app"; done; siapkan $app; gulir 20; tikus; hasil "$1 tikus-sesudah-gulir-20 $app"; siapkan $app; gulir 1280; tikus; hasil "$1 tikus-sesudah-gulir-1280 $app"; done; }
+babak datar; "$A" emu rotate; sleep 8; babak tegak; "$A" shell dumpsys input | grep -iE "TouchMajor|TouchSize|Size Scale|blocker|palm" | sort | uniq -c | head -20; "$A" emu kill; sleep 5; exit 0
