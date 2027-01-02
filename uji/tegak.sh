@@ -31,19 +31,17 @@ X
   xdotool mousemove $PX $PY; sleep 0.5; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; sleep 5
   echo "== $2 $R $U jendela=${WIDTH}x${HEIGHT}+$X+$Y ikon=$3,$4 klik=$PX,$PY mentah=$(grep -oE "POSITION_[XY] +[0-9a-f]+" "$H/ge.txt" | head -2 | tr '\n' ' ') -> $("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | tr -d '\r')"; "$A" exec-out screencap -p > "$H/a-$2.png"; }
 tutup() { for w in $(xdotool search --name "Nested Virtualization") $(xdotool search --name "Compatibility Warnings"); do xdotool windowunmap $w; done; }; tutup
-Q="$S/emulator/qemu/linux-x86_64/qemu-system-x86_64"; export ALAMAT=$(nm "$Q" | grep -m1 _ZN7android12MultiDisplay11getInstanceEv | cut -d' ' -f1); echo "alamat $ALAMAT"
 cat > /tmp/benar.c <<'X'
 #define _GNU_SOURCE
-#include <link.h>
+#include <dlfcn.h>
 #include <pthread.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-static uintptr_t dasar; static int cari(struct dl_phdr_info *i, size_t n, void *d) { if (!dasar && !i->dlpi_name[0]) dasar = i->dlpi_addr; return 1; }
 static void *kerja(void *x) {
-  sleep(4); dl_iterate_phdr(cari, NULL); char *(*ambil)(void) = (void *)(dasar + strtoull(getenv("ALAMAT"), NULL, 16)); uint32_t ll = 0, lt = 0;
+  sleep(4); char *(*ambil)(void) = (void *)dlsym(RTLD_DEFAULT, "_ZN7android12MultiDisplay11getInstanceEv"); if (!ambil) { fprintf(stderr, "BENAR fungsi tidak ada\n"); return NULL; } uint32_t ll = 0, lt = 0;
   for (;; usleep(500000)) {
     char *m = ambil(); if (!m) continue; char *n = *(char **)(m + 0x90); if (!n || n == m + 0x98 || *(uint32_t *)(n + 0x1c)) continue;
     uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34); if (l != ll || t != lt) { ll = l; lt = t; fprintf(stderr, "BENAR ukuran %ux%u putar=%u kini=%ux%u\n", l, t, *(uint32_t *)(n + 0x44), *(uint32_t *)(n + 0x28), *(uint32_t *)(n + 0x2c)); }
