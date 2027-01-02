@@ -12,7 +12,7 @@ coba() { # nama perintah
 }
 type gawk >/dev/null 2>&1 && awk() { gawk "$@"; }
 cek() { echo "#### $1"; coba titik-25-25 5; coba titik-80-90 5; }
-cek awal; coba asli-Putarlayar 7; cek tegak
+cek awal; coba asli-Putarlayar 7; cek tegak; echo ukuran-1 > "$H/perintah"; sleep 3; grep "UJI ukuran" "$H/emulator.txt"; cek tegak-terputar
 "$A" emu avd snapshot save coba; "$A" emu avd snapshot list; sleep 3; pkill -9 -f qemu-system; sleep 4
 lanjut() { # nama
   rm -f "$HOME/tombol.txt"; DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -feature QtRawKeyboardInput -snapshot coba -no-snapshot-save -no-nested-warnings > "$H/emulator-$1.txt" 2>&1 &
