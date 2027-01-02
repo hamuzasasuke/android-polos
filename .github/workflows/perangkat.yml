@@ -1,0 +1,20 @@
+name: Uji kamera dan lokasi
+on:
+  push:
+    paths: ['uji/perangkat.sh', '.github/workflows/perangkat.yml']
+permissions:
+  contents: read
+jobs:
+  perangkat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash uji/perangkat.sh 2>&1 | tee perangkat.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perangkat
+          path: |
+            hasil-uji
+            perangkat.txt
