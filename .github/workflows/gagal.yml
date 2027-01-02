@@ -1,0 +1,22 @@
+name: Uji ulangi yang gagal
+on:
+  push:
+    paths: ['uji/gagal.sh', '.github/workflows/gagal.yml']
+permissions:
+  contents: read
+jobs:
+  ulang:
+    strategy: {fail-fast: false, matrix: {rekam: [0, 1], tunggu: [1, 2]}}
+    runs-on: ubuntu-latest
+    env: {REKAM: "${{ matrix.rekam }}", TUNGGU: "${{ matrix.tunggu }}"}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash uji/gagal.sh 2>&1 | tee gagal.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'ulang-${{ matrix.rekam }}-${{ matrix.tunggu }}'
+          path: |
+            hasil-uji
+            gagal.txt

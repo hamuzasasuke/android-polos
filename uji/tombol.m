@@ -112,9 +112,10 @@ __attribute__((constructor)) static void mulai(void) {
       }
       if ([s hasPrefix:@"ukuran-"]) {  // memutar ukuran layar yang disimpan emulator, keadaan yang memicu sentuhan meleset
         void *(*cari)(const char *) = dlsym(RTLD_DEFAULT, "simbol"); char *(*a)(void) = cari ? cari("__ZN7android12MultiDisplay11getInstanceEv") : NULL; void (*f)(void *, int) = cari ? cari("__ZN7android12MultiDisplay15performRotationEi") : NULL;
-        if (f) f(a(), 0);
-        if (f) f(a(), [s substringFromIndex:7].intValue);
-        char *n = a ? *(char **)(a() + 0x90) : NULL; if (n) fprintf(stderr, "UJI ukuran asli=%ux%u kini=%ux%u putar=%u\n", *(uint32_t *)(n + 0x30), *(uint32_t *)(n + 0x34), *(uint32_t *)(n + 0x28), *(uint32_t *)(n + 0x2c), *(uint32_t *)(n + 0x44));
+        if (f && ![s hasSuffix:@"tukar"]) f(a(), [s substringFromIndex:7].intValue);
+        char *n = a ? *(char **)(a() + 0x90) : NULL;
+        if (n && [s hasSuffix:@"tukar"]) { uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34); *(uint32_t *)(n + 0x30) = t; *(uint32_t *)(n + 0x34) = l; }
+        if (n) fprintf(stderr, "UJI ukuran asli=%ux%u kini=%ux%u putar=%u\n", *(uint32_t *)(n + 0x30), *(uint32_t *)(n + 0x34), *(uint32_t *)(n + 0x28), *(uint32_t *)(n + 0x2c), *(uint32_t *)(n + 0x44));
       }
       if ([s isEqual:@"navigasi-2"]) { int *v = dlsym(RTLD_DEFAULT, "navigasi"); if (v) *v = 2; }
       if ([s hasPrefix:@"tiga-"]) {  // tiga-atas, tiga-bawah, tiga-kiri, tiga-kanan, tiga-ketuk
