@@ -1,6 +1,5 @@
-0.10
-10
-Kamera Mac kini bisa dipakai di Android
-Kunci lokasi: pilih titik di peta, dan Android tetap di sana
-Gulir dua jari empat kali lebih pelan
-Putar layar, tangkapan layar, dan tombol titik tiga diperbaiki
+0.11
+11
+Gulir dua jari mengikuti jarak jari yang sebenarnya, dengan luncuran asli Android
+Gestur tiga jari bergerak bersama jari
+Kecepatan Gulir bisa dipilih di menu Android Polos

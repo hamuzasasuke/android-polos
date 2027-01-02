@@ -13,12 +13,12 @@ export DISPLAY=:7; Xvfb :7 -screen 0 2300x2200x24 >/dev/null 2>&1 & sleep 2; exp
 "$A" start-server; sleep 2; ls ~/.android
 "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -no-audio -no-snapshot > "$H/emulator.txt" 2>&1 &
 for i in $(seq 120); do [ "$("$A" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 3; done; sleep 45
-for n in "Nested Virtualization" "Compatibility Warnings"; do w=$(xdotool search --name "$n" | tail -1); [ -n "$w" ] && { eval $(xdotool getwindowgeometry --shell $w); xdotool mousemove $((X+WIDTH-50)) $((Y+HEIGHT-24)) click 1; sleep 1; }; done
+for n in "Compatibility Warnings" "Nested Virtualization"; do w=$(xdotool search --name "$n" | tail -1); [ -n "$w" ] && { eval $(xdotool getwindowgeometry --shell $w); xdotool mousemove $((X+WIDTH-50)) $((Y+HEIGHT-24)) click 1; sleep 1; }; done
 "$A" shell settings put system accelerometer_rotation 1
 W=$(xdotool search --name "Android Emulator - " | tail -1); xdotool search --name "" 2>/dev/null | while read w; do n=$(xdotool getwindowname $w 2>/dev/null); [ -n "$n" ] && echo "jendela $w '$n' $(xdotool getwindowgeometry --shell $w | tr '\n' ' ')"; done | sort -u | head -20
 klik() { # nama-aplikasi
   "$A" shell input keyevent 3; sleep 2; "$A" shell cmd statusbar collapse; L=$("$A" shell wm size | tail -1 | tr -d '\r'); R=$("$A" shell dumpsys window displays | grep -oE "mCurrentRotation=ROTATION_[0-9]+" | head -1); U=$("$A" shell dumpsys window displays | grep -oE "cur=[0-9]+x[0-9]+" | head -1 | cut -d= -f2)
-  UW=${U%x*}; UH=${U#*x}; "$A" shell input swipe $((UW/2)) $((UH*6/10)) $((UW/2)) $((UH/10)) 250; sleep 4
+  UW=${U%x*}; UH=${U#*x}; [ "$1" = Phone ] || { "$A" shell input keyevent 284; sleep 4; }
   "$A" shell uiautomator dump /sdcard/u.xml >/dev/null 2>&1; "$A" shell cat /sdcard/u.xml > "$H/u-$2.xml"
   P=$(python3 - "$1" "$H/u-$2.xml" <<'X'
 import re,sys
@@ -30,7 +30,7 @@ X
   PX=$((X + $3 * WIDTH / UW)); PY=$((Y + $4 * HEIGHT / UH)); timeout 6 "$A" shell getevent -l > "$H/ge.txt" & sleep 2
   xdotool mousemove $PX $PY; sleep 0.5; xdotool mousedown 1; sleep 0.1; xdotool mouseup 1; sleep 5
   echo "== $2 $R $U jendela=${WIDTH}x${HEIGHT}+$X+$Y ikon=$3,$4 klik=$PX,$PY mentah=$(grep -oE "POSITION_[XY] +[0-9a-f]+" "$H/ge.txt" | head -2 | tr '\n' ' ') -> $("$A" shell dumpsys window | grep mCurrentFocus | tail -1 | tr -d '\r')"; "$A" exec-out screencap -p > "$H/a-$2.png"; }
-klik Settings 0
-for n in 1 2 3 4; do "$A" emu rotate; sleep 8; klik Settings $n; done
+klik Phone 0-depan; klik Clock 0-daftar
+for n in 1 2 3 4; do "$A" emu rotate; sleep 8; klik Phone $n-depan; klik Clock $n-daftar; klik Maps $n-daftar2; done
 "$A" shell dumpsys input | grep -iE "Viewport (INTERNAL|EXTERNAL)|orientationAware|SurfaceOrientation|InputDeviceOrientation|AssociatedDisplay" | head -12
 "$A" emu kill; sleep 5; exit 0
