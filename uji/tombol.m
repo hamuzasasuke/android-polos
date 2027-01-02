@@ -110,6 +110,13 @@ __attribute__((constructor)) static void mulai(void) {
         NSRect r = w.contentView.bounds; a(r, NSMakePoint(NSMidX(r), NSMidY(r)));
         for (int i = 0; i < 12; i++) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (i + 1) * 40 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ b(r, 0.06); if (i == 11) c(); });
       }
+      if ([s hasPrefix:@"ukuran-"]) {  // memutar ukuran layar yang disimpan emulator, keadaan yang memicu sentuhan meleset
+        void *(*cari)(const char *) = dlsym(RTLD_DEFAULT, "simbol"); char *(*a)(void) = cari ? cari("__ZN7android12MultiDisplay11getInstanceEv") : NULL; void (*f)(void *, int) = cari ? cari("__ZN7android12MultiDisplay15performRotationEi") : NULL;
+        if (f && ![s hasSuffix:@"tukar"]) f(a(), [s substringFromIndex:7].intValue);
+        char *n = a ? *(char **)(a() + 0x90) : NULL;
+        if (n && [s hasSuffix:@"tukar"]) { uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34); *(uint32_t *)(n + 0x30) = t; *(uint32_t *)(n + 0x34) = l; }
+        if (n) fprintf(stderr, "UJI ukuran asli=%ux%u kini=%ux%u putar=%u\n", *(uint32_t *)(n + 0x30), *(uint32_t *)(n + 0x34), *(uint32_t *)(n + 0x28), *(uint32_t *)(n + 0x2c), *(uint32_t *)(n + 0x44));
+      }
       if ([s isEqual:@"navigasi-2"]) { int *v = dlsym(RTLD_DEFAULT, "navigasi"); if (v) *v = 2; }
       if ([s hasPrefix:@"tiga-"]) {  // tiga-atas, tiga-bawah, tiga-kiri, tiga-kanan, tiga-ketuk
         void (*f)(int, int, NSPoint, double) = dlsym(RTLD_DEFAULT, "bingkaiTrackpad");

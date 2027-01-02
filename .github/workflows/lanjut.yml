@@ -1,0 +1,24 @@
+name: Uji klik sesudah dilanjutkan
+on:
+  push:
+    paths: ['uji/lanjut.sh', 'masukan.m', 'uji/tombol.m', '.github/workflows/lanjut.yml']
+permissions:
+  contents: read
+jobs:
+  lanjut:
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install -q gawk || true
+      - run: |
+          set -o pipefail
+          bash uji/lanjut.sh 2>&1 | tee lanjut.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lanjut
+          path: |
+            hasil-uji
+            lanjut.txt
+# dijalankan ulang untuk mode keyboard mentah

@@ -24,7 +24,7 @@ if [ -n "${REKAM:-}" ]; then
     sleep 15; kill -0 $E 2>/dev/null && echo "$v: hidup" || echo "$v: mati"; grep hanging "$H/rekam-$v.txt" | head -2; pkill -9 -f qemu-system; sleep 4
   done; exit 0
 fi
-DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -feature QtRawKeyboardInput -no-snapshot -no-nested-warnings ${ARG:-} > "$L" 2>&1 &
+DYLD_INSERT_LIBRARIES=/tmp/jendela.dylib:/tmp/tombol.dylib "$S/emulator/emulator" -avd polos -gpu swiftshader_indirect -no-metrics -feature QtRawKeyboardInput ${SNAP:--no-snapshot} -no-nested-warnings ${ARG:-} > "$L" 2>&1 &
 E=$!; sleep 12; [ -n "${HANYA_JENDELA:-}" ] && { sample $E 2 -file "$H/awal.sample" > /dev/null 2>&1; screencapture -x "$H/awal.png"; }; sleep 24; echo ok > "$H/perintah"
 if [ -n "${SIAPKAN:-}" ]; then return 0; fi
 if [ -n "${HANYA_JENDELA:-}" ]; then  # tanpa menunggu Android menyala: cukup melihat reaksi jendela

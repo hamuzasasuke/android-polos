@@ -1,0 +1,27 @@
+name: Uji ukuran tertukar
+on:
+  push:
+    paths: ['uji/tukar.sh', '.github/workflows/tukar.yml']
+permissions:
+  contents: read
+jobs:
+  tukar:
+    strategy: {fail-fast: false, matrix: {nama: [tanpa, dengan]}}
+    runs-on: macos-15-intel
+    env: {NAMA: "${{ matrix.nama }}"}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: brew install -q gawk || true
+      - run: |
+          set -o pipefail
+          [ "$NAMA" = tanpa ] && export ANDROIDPOLOS_TANPA_UKURAN=1
+          bash uji/tukar.sh 2>&1 | tee tukar.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'tukar-${{ matrix.nama }}'
+          path: |
+            hasil-uji
+            tukar.txt
+# dijalankan ulang untuk mode keyboard mentah

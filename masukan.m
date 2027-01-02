@@ -51,8 +51,33 @@ BOOL kirimKode(int kode, BOOL turun) {
 }
 BOOL ketuk(int kode) { return kirimKode(kode, YES) && kirimKode(kode, NO); }
 
+// Emulator 37.3.10 salah memulihkan ukuran layar: bila Android disimpan dalam posisi tegak, lebar dan tinggi yang sudah terputar
+// dipakai sebagai ukuran asli, sehingga semua sentuhan meleset. Ukuran aslinya dikembalikan menurut config.ini.
+void benarkanUkuran(void) {
+  static uint32_t lebar, tinggi; static char *(*ambil)(void); static BOOL dicari;
+  if (!dicari) {
+    dicari = YES;
+    NSDictionary *e = NSProcessInfo.processInfo.environment;
+    if (e[@"ANDROIDPOLOS_TANPA_UKURAN"]) return;
+    NSString *f = [NSString stringWithContentsOfFile:[e[@"ANDROID_AVD_HOME"] ?: @"" stringByAppendingPathComponent:@"polos.avd/config.ini"] encoding:NSUTF8StringEncoding error:nil];
+    for (NSString *b in [f componentsSeparatedByString:@"\n"]) {
+      if ([b hasPrefix:@"hw.lcd.width="]) lebar = (uint32_t)[b substringFromIndex:13].intValue;
+      if ([b hasPrefix:@"hw.lcd.height="]) tinggi = (uint32_t)[b substringFromIndex:14].intValue;
+    }
+    ambil = simbol("__ZN7android12MultiDisplay11getInstanceEv");
+    if (!ambil || !lebar || !tinggi) catat(@"ukuran layar: tidak bisa diperiksa");
+  }
+  if (!ambil || !lebar || !tinggi || lebar == tinggi) return;
+  // MultiDisplay menyimpan std::map<id, info>: simpul pertama di +0x90, akhir di +0x98. Info: id di +0x1c, ukuran asli di +0x30 dan +0x34.
+  char *m = ambil(); if (!m) return;
+  char *n = *(char **)(m + 0x90); if (!n || n == m + 0x98 || *(uint32_t *)(n + 0x1c) != 0) return;
+  uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34);
+  static uint32_t lamaL, lamaT; if (l != lamaL || t != lamaT) { lamaL = l; lamaT = t; catat([NSString stringWithFormat:@"ukuran layar: %ux%u, seharusnya %ux%u", l, t, lebar, tinggi]); }
+  if (l == tinggi && t == lebar) { *(volatile uint64_t *)(n + 0x30) = (uint64_t)lebar | (uint64_t)tinggi << 32; catat(@"ukuran layar: tertukar, sudah dibetulkan"); }
+}
 static void sentuhBanyak(int jenis, int id, NSPoint p, BOOL masihAda) {
   if (!siap()) return;
+  if (jenis == SENTUH_MULAI) benarkanUkuran();
   SkinEvent k = {0};
   k.u.sentuh.id = id; k.u.sentuh.tekanan = jenis == SENTUH_SELESAI ? 0 : 1024;
   k.u.sentuh.x = k.u.sentuh.xg = (int)lround(p.x); k.u.sentuh.y = k.u.sentuh.yg = (int)lround(p.y);
@@ -502,6 +527,32 @@ static void sentuhanNS(NSEvent *e) {
 static BOOL diAndroid(NSEvent *e, NSWindow *w) {  // kursor di atas layar Android, bukan di baris judul
   return NSPointInRect(NSEvent.mouseLocation, [w convertRectToScreen:[w.contentView convertRect:w.contentView.bounds toView:nil]]);
 }
+// Klik dan seret diteruskan sebagai sentuhan, lewat jalur yang sama dengan gulir.
+static BOOL klikKiri(NSEvent *e, NSWindow *w) {
+  static BOOL turun; static int id = 100; static double waktu; static NSPoint p; static NSSize ukuran; static int n;
+  NSRect l = layar(w);
+  if (e.type == NSEventTypeLeftMouseDown) {
+    if (turun) { sentuh(SENTUH_SELESAI, id, p); turun = NO; }
+    if (!diAndroid(e, w) || (e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl))) return NO;
+    p = letak(e, w);
+    BOOL penuh = (w.styleMask & NSWindowStyleMaskFullScreen) != 0;
+    if (!penuh && (p.x < 4 || p.x > NSWidth(l) - 4 || p.y > NSHeight(l) - 4)) return NO;   // tepi jendela: mengubah ukuran
+    if (!w.keyWindow) { [NSApp activateIgnoringOtherApps:YES]; [w makeKeyAndOrderFront:nil]; }
+    BOOL sisa = menggulir || mencubit || menahan; gulirSelesai(); cubitSelesai(); lepasTahan();
+    if (!NSEqualSizes(ukuran, l.size)) { ukuran = l.size; n = 0; }
+    NSString *akar = NSProcessInfo.processInfo.environment[@"ANDROID_HOME"].stringByDeletingLastPathComponent;
+    if (n++ < 4 || (akar && access([akar stringByAppendingPathComponent:@"rekam"].fileSystemRepresentation, F_OK) == 0))
+      catat([NSString stringWithFormat:@"klik: %.0f,%.0f dari %.0fx%.0f, jendela %@, kunci=%d, skala=%.1f, sisa=%d", p.x, p.y, l.size.width, l.size.height, NSStringFromRect(w.frame), w.keyWindow, w.backingScaleFactor, sisa]);
+    id = id == 100 ? 99 : 100; turun = YES; waktu = kini(); sentuh(SENTUH_MULAI, id, p); return YES;
+  }
+  if (!turun) return NO;
+  NSPoint q = letak(e, w); q.x = MIN(MAX(q.x, 0), NSWidth(l) - 1); q.y = MIN(MAX(q.y, 0), NSHeight(l) - 1);
+  if (e.type == NSEventTypeLeftMouseDragged) { if (lround(q.x) != lround(p.x) || lround(q.y) != lround(p.y)) { p = q; sentuh(SENTUH_GERAK, id, p); } return YES; }
+  turun = NO; int ini = id; NSPoint akhir = p; double sisa = 0.04 - (kini() - waktu);     // ketukan trackpad bisa terlalu singkat untuk Android
+  if (sisa > 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(sisa * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ sentuh(SENTUH_SELESAI, ini, akhir); });
+  else sentuh(SENTUH_SELESAI, ini, akhir);
+  return YES;
+}
 void pasangMasukan(void) {
   ditekan = [NSMutableIndexSet new];
   antrean = dispatch_queue_create("id.pribadi.androidpolos.perintah", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_USER_INTERACTIVE, 0));
@@ -513,7 +564,7 @@ void pasangMasukan(void) {
   __block int coba = 0; [NSTimer scheduledTimerWithTimeInterval:6 repeats:YES block:^(NSTimer *t) { if (navigasi >= 0 || ++coba > 100) [t invalidate]; else bacaNavigasi(); }];
   [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *t) { pasangTrackpad(); }];  // Magic Trackpad bisa tersambung belakangan
   NSEventMask m = NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskFlagsChanged | NSEventMaskScrollWheel | NSEventMaskMagnify | NSEventMaskRotate | NSEventMaskSwipe
-    | NSEventMaskSmartMagnify | NSEventMaskGesture | NSEventMaskRightMouseDown | NSEventMaskRightMouseUp | NSEventMaskRightMouseDragged | NSEventMaskLeftMouseDown;
+    | NSEventMaskSmartMagnify | NSEventMaskGesture | NSEventMaskRightMouseDown | NSEventMaskRightMouseUp | NSEventMaskRightMouseDragged | NSEventMaskLeftMouseDown | NSEventMaskLeftMouseDragged | NSEventMaskLeftMouseUp;
   [NSEvent addLocalMonitorForEventsMatchingMask:m handler:^NSEvent *(NSEvent *e) {
     NSWindow *w = jendelaAndroid();
     BOOL milik = w && siap() && (e.window == w || (e.window == nil && w.keyWindow));
@@ -521,14 +572,9 @@ void pasangMasukan(void) {
     if (!milik) return e;
     switch (e.type) {
       case NSEventTypeKeyDown: case NSEventTypeKeyUp: case NSEventTypeFlagsChanged: return w.keyWindow && tombol(e) ? nil : e;
-      case NSEventTypeLeftMouseDown:
-        // Jari virtual yang masih menempel membuat Android mengabaikan semua klik, jadi semuanya diangkat dulu.
-        if (menggulir || mencubit || menahan) { catat([NSString stringWithFormat:@"klik: jari virtual masih menempel (gulir=%d cubit=%d tahan=%d), diangkat", menggulir, mencubit, menahan]); gulirSelesai(); cubitSelesai(); lepasTahan(); }
-        if (diAndroid(e, w)) {                                                     // beberapa klik pertama pada tiap ukuran jendela dicatat, untuk mencari sebab bila klik tidak sampai
-          static NSSize u; static int n; NSRect l = layar(w); if (!NSEqualSizes(u, l.size)) { u = l.size; n = 0; }
-          if (n++ < 4) { NSPoint p = letak(e, w), q = e.locationInWindow; catat([NSString stringWithFormat:@"klik: %.0f,%.0f dari %.0fx%.0f, di jendela %.0f,%.0f, kunci=%d, tombol=%lx, skala=%.1f", p.x, p.y, l.size.width, l.size.height, q.x, q.y, w.keyWindow, (unsigned long)(e.modifierFlags >> 16), w.backingScaleFactor]); }
-        }
-        if (tidur) { tidur = NO; perintah(@"input keyevent 224"); return nil; } return e;
+      case NSEventTypeLeftMouseDown: case NSEventTypeLeftMouseDragged: case NSEventTypeLeftMouseUp:
+        if (e.type == NSEventTypeLeftMouseDown && tidur) { tidur = NO; perintah(@"input keyevent 224"); return nil; }
+        return klikKiri(e, w) ? nil : e;
       default: break;
     }
     if (!diAndroid(e, w) && !menggulir && !mencubit && !menahan) return e;
@@ -545,5 +591,6 @@ void pasangMasukan(void) {
       if ([x.object isKindOfClass:NSWindow.class] && x.object != jendelaAndroid()) return;
       perhatikan = NO; lepasSemua(); gulirSelesai(); cubitSelesai(); lepasTahan();
     }];
+  [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { benarkanUkuran(); }];
   [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { NSWindow *w = jendelaAndroid(); perhatikan = w.keyWindow && NSApp.active && diAndroid(nil, w); }];
 }

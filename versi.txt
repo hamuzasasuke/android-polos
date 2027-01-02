@@ -1,6 +1,5 @@
-0.11
-11
-Gulir dua jari mengikuti jarak jari yang sebenarnya, dengan luncuran asli Android
-Gestur tiga jari bergerak bersama jari, dan bisa dibatalkan di tengah jalan
-Kecepatan Gulir bisa dipilih di menu Android Polos
-Pengaman supaya klik tidak tertahan setelah gestur
+0.12
+12
+Klik dan seret kini lewat jalur sentuh yang sama dengan gulir
+Membetulkan ukuran layar emulator yang bisa tertukar, sehingga klik meleset
+Menu baru Buat Laporan Masalah

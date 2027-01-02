@@ -1,0 +1,22 @@
+name: Uji buka tutup berulang
+on:
+  push:
+    paths: ['uji/ulang.sh', '.github/workflows/ulang.yml']
+permissions:
+  contents: read
+jobs:
+  ulang:
+    strategy: {fail-fast: false, matrix: {rekam: [0, 1], tunggu: [20, 150]}}
+    runs-on: ubuntu-latest
+    env: {REKAM: "${{ matrix.rekam }}", TUNGGU: "${{ matrix.tunggu }}"}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash uji/ulang.sh 2>&1 | tee ulang.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 'ulang-${{ matrix.rekam }}-${{ matrix.tunggu }}'
+          path: |
+            hasil-uji
+            ulang.txt
