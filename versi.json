@@ -1,13 +1,12 @@
 {
- "kode": 11,
- "versi": "0.11",
- "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.11/Android-Polos-0.11-Mac-Apple-Silicon.zip",
- "ukuran": 791172,
- "sha256": "b60f5d1a400f69fb7559699ec456679df10dcfa6007bd5a1d10ebd97c075f7f8",
+ "kode": 12,
+ "versi": "0.12",
+ "url": "https://github.com/hamuzasasuke/android-polos/releases/download/v0.12/Android-Polos-0.12-Mac-Apple-Silicon.zip",
+ "ukuran": 803810,
+ "sha256": "470a0938aed095f8e3938d207cf0437564f20e025fd6296dae58923b6fb53843",
  "catatan": [
-  "Gulir dua jari mengikuti jarak jari yang sebenarnya, dengan luncuran asli Android",
-  "Gestur tiga jari bergerak bersama jari, dan bisa dibatalkan di tengah jalan",
-  "Kecepatan Gulir bisa dipilih di menu Android Polos",
-  "Pengaman supaya klik tidak tertahan setelah gestur"
+  "Klik dan seret kini lewat jalur sentuh yang sama dengan gulir",
+  "Membetulkan ukuran layar emulator yang bisa tertukar, sehingga klik meleset",
+  "Menu baru Buat Laporan Masalah"
  ]
 }
