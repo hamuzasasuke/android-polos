@@ -51,8 +51,33 @@ BOOL kirimKode(int kode, BOOL turun) {
 }
 BOOL ketuk(int kode) { return kirimKode(kode, YES) && kirimKode(kode, NO); }
 
+// Emulator 37.3.10 salah memulihkan ukuran layar: bila Android disimpan dalam posisi tegak, lebar dan tinggi yang sudah terputar
+// dipakai sebagai ukuran asli, sehingga semua sentuhan meleset. Ukuran aslinya dikembalikan menurut config.ini.
+void benarkanUkuran(void) {
+  static uint32_t lebar, tinggi; static char *(*ambil)(void); static BOOL dicari;
+  if (!dicari) {
+    dicari = YES;
+    NSDictionary *e = NSProcessInfo.processInfo.environment;
+    if (e[@"ANDROIDPOLOS_TANPA_UKURAN"]) return;
+    NSString *f = [NSString stringWithContentsOfFile:[e[@"ANDROID_AVD_HOME"] ?: @"" stringByAppendingPathComponent:@"polos.avd/config.ini"] encoding:NSUTF8StringEncoding error:nil];
+    for (NSString *b in [f componentsSeparatedByString:@"\n"]) {
+      if ([b hasPrefix:@"hw.lcd.width="]) lebar = (uint32_t)[b substringFromIndex:13].intValue;
+      if ([b hasPrefix:@"hw.lcd.height="]) tinggi = (uint32_t)[b substringFromIndex:14].intValue;
+    }
+    ambil = simbol("__ZN7android12MultiDisplay11getInstanceEv");
+    if (!ambil || !lebar || !tinggi) catat(@"ukuran layar: tidak bisa diperiksa");
+  }
+  if (!ambil || !lebar || !tinggi || lebar == tinggi) return;
+  // MultiDisplay menyimpan std::map<id, info>: simpul pertama di +0x90, akhir di +0x98. Info: id di +0x1c, ukuran asli di +0x30 dan +0x34.
+  char *m = ambil(); if (!m) return;
+  char *n = *(char **)(m + 0x90); if (!n || n == m + 0x98 || *(uint32_t *)(n + 0x1c) != 0) return;
+  uint32_t l = *(uint32_t *)(n + 0x30), t = *(uint32_t *)(n + 0x34);
+  static uint32_t lamaL, lamaT; if (l != lamaL || t != lamaT) { lamaL = l; lamaT = t; catat([NSString stringWithFormat:@"ukuran layar: %ux%u, seharusnya %ux%u", l, t, lebar, tinggi]); }
+  if (l == tinggi && t == lebar) { *(volatile uint64_t *)(n + 0x30) = (uint64_t)lebar | (uint64_t)tinggi << 32; catat(@"ukuran layar: tertukar, sudah dibetulkan"); }
+}
 static void sentuhBanyak(int jenis, int id, NSPoint p, BOOL masihAda) {
   if (!siap()) return;
+  if (jenis == SENTUH_MULAI) benarkanUkuran();
   SkinEvent k = {0};
   k.u.sentuh.id = id; k.u.sentuh.tekanan = jenis == SENTUH_SELESAI ? 0 : 1024;
   k.u.sentuh.x = k.u.sentuh.xg = (int)lround(p.x); k.u.sentuh.y = k.u.sentuh.yg = (int)lround(p.y);
@@ -566,5 +591,6 @@ void pasangMasukan(void) {
       if ([x.object isKindOfClass:NSWindow.class] && x.object != jendelaAndroid()) return;
       perhatikan = NO; lepasSemua(); gulirSelesai(); cubitSelesai(); lepasTahan();
     }];
+  [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { benarkanUkuran(); }];
   [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { NSWindow *w = jendelaAndroid(); perhatikan = w.keyWindow && NSApp.active && diAndroid(nil, w); }];
 }
