@@ -1,0 +1,20 @@
+name: Uji klik layar tegak
+on:
+  push:
+    paths: ['uji/tegak.sh', '.github/workflows/tegak.yml']
+permissions:
+  contents: read
+jobs:
+  tegak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash uji/tegak.sh 2>&1 | tee tegak.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tegak
+          path: |
+            hasil-uji
+            tegak.txt
