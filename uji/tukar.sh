@@ -13,5 +13,5 @@ coba() { # nama perintah
 type gawk >/dev/null 2>&1 && awk() { gawk "$@"; }
 cek() { echo "#### $1"; coba titik-25-25 5; coba titik-80-90 5; }
 tukar() { echo ukuran-tukar > "$H/perintah"; sleep 3; grep "UJI ukuran" "$L" | tail -1; }
-babak() { cek "$1-datar"; coba asli-Putarlayar 7; cek "$1-tegak"; tukar; cek "$1-tegak-ditukar"; coba gulir; coba asli-Putarlayar 7; cek "$1-datar-sesudahnya"; echo "--- tombol $1"; cat "$HOME/tombol.txt"; rm -f "$HOME/tombol.txt"; }
+babak() { cek "$1-datar"; coba asli-Putarlayar 7; cek "$1-tegak"; tukar; cek "$1-tegak-ditukar"; coba titik-50-30 5; coba gulir; coba asli-Putarlayar 7; cek "$1-datar-sesudahnya"; echo "--- tombol $1"; cat "$HOME/tombol.txt"; rm -f "$HOME/tombol.txt"; }
 babak "${NAMA:-dengan}"; echo klik-Menu > "$H/perintah"; sleep 4; screencapture -x "$H/menu.png"; pkill -9 -f qemu-system; exit 0

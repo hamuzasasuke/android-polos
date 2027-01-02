@@ -156,9 +156,10 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
   @objc func pilihGulir(_ i: NSMenuItem) { try? (i.representedObject as? String)?.write(toFile: root + "/gulir.txt", atomically: true, encoding: .utf8) }
 
   /// Menyimpan data, menutup Android, lalu menyalakannya dari awal. Aplikasi dan data tetap ada.
-  @objc func nyalakanUlang() {
+  @objc func nyalakanUlang() { nyalakanUlang(tanpaTanya: false) }
+  func nyalakanUlang(tanpaTanya: Bool) {
     guard !sibuk, android != nil || prosesAndroid() != nil else { if !sibuk { bukaAndroid(dariAwal: true) }; return }
-    guard uji != nil || tanya("Nyalakan ulang Android?", "Seperti menyalakan ulang HP: aplikasi dan data tetap ada, tetapi yang sedang terbuka akan ditutup. Butuh 1 sampai 2 menit.", ["Nyalakan Ulang", "Batal"]) == 0 else { return }
+    guard tanpaTanya || uji != nil || tanya("Nyalakan ulang Android?", "Seperti menyalakan ulang HP: aplikasi dan data tetap ada, tetapi yang sedang terbuka akan ditutup. Butuh 1 sampai 2 menit.", ["Nyalakan Ulang", "Batal"]) == 0 else { return }
     sibuk = true; catat("NYALAKAN ULANG")
     DispatchQueue.global().async {
       let tertutup = self.tutupAndroid(simpan: true)
@@ -257,6 +258,8 @@ final class Aplikasi: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
       switch n.object as? String {
         case "Get Update": self.getUpdate()
         case "Nyalakan Ulang Android": self.nyalakanUlang()
+        case "Sentuhan Meleset":
+          if !self.sibuk && self.tanya("Klik mendarat di tempat yang salah", "Android Polos mendeteksi klik Anda tidak jatuh di titik yang benar. Menyalakan ulang Android akan membetulkannya. Aplikasi dan data tetap ada.", ["Nyalakan Ulang", "Nanti"]) == 0 { self.nyalakanUlang(tanpaTanya: true) }
         case "Daftar Pintasan dan Gestur": self.daftarPintasan()
         case "Pengaturan Trackpad": self.pengaturanTrackpad()
         case "Buat Laporan Masalah": self.laporan()

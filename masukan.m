@@ -537,9 +537,44 @@ static void sentuhanNS(NSEvent *e) {
 static BOOL diAndroid(NSEvent *e, NSWindow *w) {  // kursor di atas layar Android, bukan di baris judul
   return NSPointInRect(NSEvent.mouseLocation, [w convertRectToScreen:[w.contentView convertRect:w.contentView.bounds toView:nil]]);
 }
+// Pemeriksaan mandiri: posisi klik dibandingkan dengan posisi yang benar-benar diterima Android (dibaca lewat getevent).
+static double diterimaX = -1, diterimaY = -1; static BOOL tepat[2]; static int meleset; static NSTask *pendengar;
+static void dengarkan(void) {
+  static NSMutableData *sisa; static double mulaiDengar;
+  if (pendengar.running || (tepat[0] && tepat[1]) || kini() - mulaiDengar < 15) return;
+  NSString *adb = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"] stringByAppendingPathComponent:@"platform-tools/adb"]; if (!adb) return;
+  mulaiDengar = kini(); sisa = [NSMutableData new];
+  NSTask *t = [NSTask new]; NSPipe *p = [NSPipe pipe]; NSMutableDictionary *e = NSProcessInfo.processInfo.environment.mutableCopy; [e removeObjectForKey:@"DYLD_INSERT_LIBRARIES"];
+  t.executableURL = [NSURL fileURLWithPath:adb]; t.arguments = @[ @"-s", Serial, @"shell", @"getevent -l $(getevent -pl | grep -B1 'virtio_input_multi_touch_1\"' | grep -o '/dev/input/event[0-9]*' | head -1)" ]; t.environment = e;
+  t.standardInput = NSFileHandle.fileHandleWithNullDevice; t.standardError = NSFileHandle.fileHandleWithNullDevice; t.standardOutput = p;
+  p.fileHandleForReading.readabilityHandler = ^(NSFileHandle *h) {
+    NSData *d = h.availableData; if (!d.length) { h.readabilityHandler = nil; return; }
+    dispatch_async(dispatch_get_main_queue(), ^{
+      [sisa appendData:d]; NSString *s = [[NSString alloc] initWithData:sisa encoding:NSISOLatin1StringEncoding]; NSArray *b = [s componentsSeparatedByString:@"\n"];
+      for (NSUInteger i = 0; i + 1 < b.count; i++) {
+        NSRange r = [b[i] rangeOfString:@"ABS_MT_POSITION_"]; if (r.location == NSNotFound) continue;
+        NSString *q = [b[i] substringFromIndex:NSMaxRange(r)]; unsigned v = 0; if (q.length < 3 || ![[NSScanner scannerWithString:[q substringFromIndex:1]] scanHexInt:&v]) continue;
+        if ([q hasPrefix:@"X"]) diterimaX = v / 32767.0; else diterimaY = v / 32767.0;
+      }
+      [sisa setData:[b.lastObject dataUsingEncoding:NSISOLatin1StringEncoding]];
+    });
+  };
+  if ([t launchAndReturnError:nil]) pendengar = t;
+}
+static void periksaKlik(NSPoint p, NSRect l) {
+  BOOL tegak = NSHeight(l) > NSWidth(l); double x = p.x / NSWidth(l), y = p.y / NSHeight(l), a = diterimaX, b = diterimaY;
+  if (tepat[tegak] || a < 0 || b < 0) return;
+  double c[2][2] = { { tegak ? 1 - y : x, tegak ? x : y }, { tegak ? y : 1 - x, tegak ? 1 - x : 1 - y } }; BOOL cocok = NO;
+  for (int i = 0; i < 2; i++) if (fabs(a - c[i][0]) < 0.03 && fabs(b - c[i][1]) < 0.03) cocok = YES;
+  catat([NSString stringWithFormat:@"periksa klik (%@): dikirim %.3f,%.3f, diterima Android %.3f,%.3f: %@", tegak ? @"tegak" : @"datar", x, y, a, b, cocok ? @"TEPAT" : @"MELESET"]);
+  if (cocok) { tepat[tegak] = YES; meleset = 0; if (tepat[0] && tepat[1]) { [pendengar terminate]; pendengar = nil; } return; }
+  static BOOL sudah; if (++meleset < 3 || sudah) return;
+  sudah = YES; catat(@"sentuhan meleset, menawarkan nyalakan ulang");
+  [NSDistributedNotificationCenter.defaultCenter postNotificationName:@"id.pribadi.androidpolos.menu" object:@"Sentuhan Meleset" userInfo:nil deliverImmediately:YES];
+}
 // Klik dan seret diteruskan sebagai sentuhan, lewat jalur yang sama dengan gulir.
 static BOOL klikKiri(NSEvent *e, NSWindow *w) {
-  static BOOL turun; static int id = 100; static double waktu; static NSPoint p; static NSSize ukuran; static int n;
+  static BOOL turun; static int id = 100; static double waktu; static NSPoint p, awal; static NSSize ukuran; static int n;
   NSRect l = layar(w);
   if (e.type == NSEventTypeLeftMouseDown) {
     if (turun) { sentuh(SENTUH_SELESAI, id, p); turun = NO; }
@@ -553,11 +588,12 @@ static BOOL klikKiri(NSEvent *e, NSWindow *w) {
     NSString *akar = NSProcessInfo.processInfo.environment[@"ANDROID_HOME"].stringByDeletingLastPathComponent;
     if (n++ < 4 || (akar && access([akar stringByAppendingPathComponent:@"rekam"].fileSystemRepresentation, F_OK) == 0))
       catat([NSString stringWithFormat:@"klik: %.0f,%.0f dari %.0fx%.0f, jendela %@, kunci=%d, skala=%.1f, sisa=%d, bingkai=%@", p.x, p.y, l.size.width, l.size.height, NSStringFromRect(w.frame), w.keyWindow, w.backingScaleFactor, sisa, ukuranBingkai()]);
-    id = id == 100 ? 99 : 100; turun = YES; waktu = kini(); sentuh(SENTUH_MULAI, id, p); return YES;
+    id = id == 100 ? 99 : 100; turun = YES; waktu = kini(); awal = p; sentuh(SENTUH_MULAI, id, p); return YES;
   }
   if (!turun) return NO;
   NSPoint q = letak(e, w); q.x = MIN(MAX(q.x, 0), NSWidth(l) - 1); q.y = MIN(MAX(q.y, 0), NSHeight(l) - 1);
   if (e.type == NSEventTypeLeftMouseDragged) { if (lround(q.x) != lround(p.x) || lround(q.y) != lround(p.y)) { p = q; sentuh(SENTUH_GERAK, id, p); } return YES; }
+  if (hypot(p.x - awal.x, p.y - awal.y) < 3) { NSPoint k = p; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 250 * NSEC_PER_MSEC), dispatch_get_main_queue(), ^{ periksaKlik(k, l); }); }
   turun = NO; int ini = id; NSPoint akhir = p; double sisa = 0.04 - (kini() - waktu);     // ketukan trackpad bisa terlalu singkat untuk Android
   if (sisa > 0) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(sisa * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ sentuh(SENTUH_SELESAI, ini, akhir); });
   else sentuh(SENTUH_SELESAI, ini, akhir);
@@ -602,5 +638,6 @@ void pasangMasukan(void) {
       if ([x.object isKindOfClass:NSWindow.class] && x.object != jendelaAndroid()) return;
       perhatikan = NO; lepasSemua(); gulirSelesai(); cubitSelesai(); lepasTahan();
     }];
+  [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *t) { if (jendelaAndroid()) dengarkan(); }];
   [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { NSWindow *w = jendelaAndroid(); perhatikan = w.keyWindow && NSApp.active && diAndroid(nil, w); }];
 }
