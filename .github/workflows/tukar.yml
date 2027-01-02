@@ -1,7 +1,7 @@
 name: Uji ukuran tertukar
 on:
   push:
-    paths: ['uji/tukar.sh', '.github/workflows/tukar.yml']
+    paths: ['uji/tukar.sh', 'masukan.m', '.github/workflows/tukar.yml']
 permissions:
   contents: read
 jobs:

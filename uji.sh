@@ -56,3 +56,4 @@ if [ -n "${BOOT:-}" ]; then
   echo '--- log Android'; tail -40 "$HOME/AndroidPolos/log.txt"
 fi
 exit $G
+# 0.13
