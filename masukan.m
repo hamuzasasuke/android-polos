@@ -3,7 +3,9 @@
 // Trackpad: gerakan jari yang sebenarnya diteruskan sebagai sentuhan, termasuk gestur tiga jari yang diikuti Android.
 #import "masukan.h"
 #import <dlfcn.h>
+#import <arpa/inet.h>
 #import <mach-o/dyld.h>
+#import <sys/socket.h>
 #import <mach-o/nlist.h>
 
 // ---------- jalur ke emulator
@@ -538,29 +540,34 @@ static BOOL diAndroid(NSEvent *e, NSWindow *w) {  // kursor di atas layar Androi
   return NSPointInRect(NSEvent.mouseLocation, [w convertRectToScreen:[w.contentView convertRect:w.contentView.bounds toView:nil]]);
 }
 // Pemeriksaan mandiri: posisi klik dibandingkan dengan posisi yang benar-benar diterima Android (dibaca lewat getevent).
-static double diterimaX = -1, diterimaY = -1; static int hasilAkhir[2] = { -1, -1 }, meleset; static NSTask *pendengar; static BOOL berhenti;
+static double diterimaX = -1, diterimaY = -1; static int hasilAkhir[2] = { -1, -1 }, meleset;
+// Berbicara langsung dengan layanan adb (port 5037). Proses adb tambahan tidak dipakai, karena bila ia berhenti mendadak,
+// emulator mencatatnya sebagai crash dan menampilkan dialog saat dibuka lagi.
+static BOOL kirimAdb(int f, NSString *p) {
+  NSString *k = [NSString stringWithFormat:@"%04lx%@", (unsigned long)[p lengthOfBytesUsingEncoding:NSUTF8StringEncoding], p]; const char *c = k.UTF8String; size_t n = strlen(c);
+  char j[4]; if (write(f, c, n) != (ssize_t)n || recv(f, j, 4, MSG_WAITALL) != 4) return NO;
+  return memcmp(j, "OKAY", 4) == 0;
+}
+static int bukaAdb(NSString *perintahAndroid) {
+  int f = socket(AF_INET, SOCK_STREAM, 0), satu = 1; if (f < 0) return -1;
+  setsockopt(f, SOL_SOCKET, SO_NOSIGPIPE, &satu, sizeof satu); fcntl(f, F_SETFD, FD_CLOEXEC);
+  struct sockaddr_in a = { .sin_len = sizeof a, .sin_family = AF_INET, .sin_port = htons(5037), .sin_addr.s_addr = htonl(INADDR_LOOPBACK) };
+  if (connect(f, (struct sockaddr *)&a, sizeof a) || !kirimAdb(f, [@"host:transport:" stringByAppendingString:Serial]) || !kirimAdb(f, [@"shell:" stringByAppendingString:perintahAndroid])) { close(f); return -1; }
+  return f;
+}
 static void dengarkan(void) {
-  static double mulaiDengar;
-  if (berhenti || pendengar.running || kini() - mulaiDengar < 15) return;
-  NSString *adb = [NSProcessInfo.processInfo.environment[@"ANDROID_HOME"] stringByAppendingPathComponent:@"platform-tools/adb"]; if (!adb) return;
-  mulaiDengar = kini(); NSMutableData *sisa = [NSMutableData new];
-  NSTask *t = [NSTask new]; NSPipe *p = [NSPipe pipe]; NSMutableDictionary *e = NSProcessInfo.processInfo.environment.mutableCopy; [e removeObjectForKey:@"DYLD_INSERT_LIBRARIES"];
-  t.executableURL = [NSURL fileURLWithPath:adb]; t.environment = e;
-  t.arguments = @[ @"-s", Serial, @"shell", @"d=$(getevent -pl | grep -B1 'virtio_input_multi_touch_1\"' | grep -o '/dev/input/event[0-9]*' | head -1); [ -n \"$d\" ] && exec getevent -l $d" ];
-  t.standardInput = NSFileHandle.fileHandleWithNullDevice; t.standardError = NSFileHandle.fileHandleWithNullDevice; t.standardOutput = p;
-  p.fileHandleForReading.readabilityHandler = ^(NSFileHandle *h) {
-    NSData *d = h.availableData; if (!d.length) { h.readabilityHandler = nil; return; }
-    [sisa appendData:d]; NSString *s = [[NSString alloc] initWithData:sisa encoding:NSISOLatin1StringEncoding]; NSArray *b = [s componentsSeparatedByString:@"\n"];
-    double x = -1, y = -1;
-    for (NSUInteger i = 0; i + 1 < b.count; i++) {
-      NSRange r = [b[i] rangeOfString:@"ABS_MT_POSITION_"]; if (r.location == NSNotFound) continue;
-      NSString *q = [b[i] substringFromIndex:NSMaxRange(r)]; unsigned v = 0; if (q.length < 3 || ![[NSScanner scannerWithString:[q substringFromIndex:1]] scanHexInt:&v]) continue;
-      if ([q hasPrefix:@"X"]) x = v / 32767.0; else y = v / 32767.0;
+  NSThread *t = [[NSThread alloc] initWithBlock:^{
+    for (;; sleep(5)) @autoreleasepool {
+      int f = bukaAdb(@"d=$(getevent -pl | grep -B1 'virtio_input_multi_touch_1\"' | grep -o '/dev/input/event[0-9]*' | head -1); [ -n \"$d\" ] && exec getevent -l $d"); if (f < 0) continue;
+      FILE *b = fdopen(f, "r"); char g[300];
+      while (b && fgets(g, sizeof g, b)) {
+        char *q = strstr(g, "ABS_MT_POSITION_"); unsigned v; if (!q || sscanf(q + 17, "%x", &v) != 1) continue;
+        double n = v / 32767.0; BOOL x = q[16] == 'X'; dispatch_async(dispatch_get_main_queue(), ^{ if (x) diterimaX = n; else diterimaY = n; });
+      }
+      if (b) fclose(b); else close(f);
     }
-    [sisa setData:[b.lastObject dataUsingEncoding:NSISOLatin1StringEncoding]];
-    dispatch_async(dispatch_get_main_queue(), ^{ if (x >= 0) diterimaX = x; if (y >= 0) diterimaY = y; });
-  };
-  if ([t launchAndReturnError:nil]) pendengar = t;
+  }];
+  t.name = @"periksa klik"; t.qualityOfService = NSQualityOfServiceUtility; [t start];
 }
 static void periksaKlik(NSPoint p, NSRect l) {
   BOOL tegak = NSHeight(l) > NSWidth(l); double x = p.x / NSWidth(l), y = p.y / NSHeight(l), a = diterimaX, b = diterimaY;
@@ -639,7 +646,6 @@ void pasangMasukan(void) {
       if ([x.object isKindOfClass:NSWindow.class] && x.object != jendelaAndroid()) return;
       perhatikan = NO; lepasSemua(); gulirSelesai(); cubitSelesai(); lepasTahan();
     }];
-  [NSTimer scheduledTimerWithTimeInterval:5 repeats:YES block:^(NSTimer *t) { if (jendelaAndroid()) dengarkan(); }];
-  [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationWillTerminateNotification object:nil queue:nil usingBlock:^(NSNotification *n) { berhenti = YES; if (pendengar.running) [pendengar terminate]; }];
+  dengarkan();
   [NSTimer scheduledTimerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *t) { NSWindow *w = jendelaAndroid(); perhatikan = w.keyWindow && NSApp.active && diAndroid(nil, w); }];
 }
