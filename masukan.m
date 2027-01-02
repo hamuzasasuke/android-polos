@@ -517,7 +517,10 @@ void pasangMasukan(void) {
     if (!milik) return e;
     switch (e.type) {
       case NSEventTypeKeyDown: case NSEventTypeKeyUp: case NSEventTypeFlagsChanged: return w.keyWindow && tombol(e) ? nil : e;
-      case NSEventTypeLeftMouseDown: if (tidur) { tidur = NO; perintah(@"input keyevent 224"); return nil; } return e;
+      case NSEventTypeLeftMouseDown:
+        // Jari virtual yang masih menempel membuat Android mengabaikan semua klik, jadi semuanya diangkat dulu.
+        if (menggulir || mencubit || menahan) { catat([NSString stringWithFormat:@"klik: jari virtual masih menempel (gulir=%d cubit=%d tahan=%d), diangkat", menggulir, mencubit, menahan]); gulirSelesai(); cubitSelesai(); lepasTahan(); }
+        if (tidur) { tidur = NO; perintah(@"input keyevent 224"); return nil; } return e;
       default: break;
     }
     if (!diAndroid(e, w) && !menggulir && !mencubit && !menahan) return e;
