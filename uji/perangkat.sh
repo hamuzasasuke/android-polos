@@ -2,8 +2,6 @@
 # Kamera, rotasi, dan lokasi di Android 17, di Linux dengan KVM. Webcam ditiru dengan v4l2loopback.
 set -uo pipefail
 cd "$(dirname "$0")/.."; H="$PWD/hasil-uji"; mkdir -p "$H"; sudo chmod 666 /dev/kvm
-(sudo apt-get update -qq; sudo apt-get install -y -qq v4l2loopback-dkms ffmpeg linux-modules-extra-$(uname -r)) > "$H/apt.txt" 2>&1
-sudo modprobe v4l2loopback devices=1 video_nr=0 card_label=Uji exclusive_caps=1 && sudo chmod 666 /dev/video0 && (ffmpeg -loglevel error -re -f lavfi -i testsrc=size=640x480:rate=30 -pix_fmt yuyv422 -f v4l2 /dev/video0 &) ; sleep 3; ls -l /dev/video*
 S="$HOME/sdk"; J=google_apis_playstore; I=system-images/android-37.2/$J; B=https://dl.google.com/android/repository; D="$S/avd/polos.avd"; mkdir -p "$S/platforms" "$S/$I" "$D"
 curl -fsSL -o /tmp/e.zip $B/emulator-linux_x64-16970787.zip && unzip -qo /tmp/e.zip -d "$S"; curl -fsSL -o /tmp/p.zip $B/platform-tools_r37.0.3-linux.zip && unzip -qo /tmp/p.zip -d "$S"
 curl -fsSL -o /tmp/i.zip $B/sys-img/$J/x86_64-37.2_r08.zip && unzip -qo /tmp/i.zip -d "$S/$I"
@@ -21,14 +19,23 @@ kamera() { # belakang depan
   "$A" shell am start -a android.media.action.STILL_IMAGE_CAMERA > /dev/null; sleep 12; "$A" exec-out screencap -p > "$H/kamera-$1-$2-belakang.png"
   echo "  depan layar: $("$A" shell dumpsys window | grep mCurrentFocus | tail -1)"; echo "  crash: $("$A" logcat -d | grep -cE 'FATAL EXCEPTION')"; "$A" logcat -d | grep -A4 'FATAL EXCEPTION' | head -6
   "$A" shell am force-stop ${P%%/*}; "$A" shell am start -a android.media.action.STILL_IMAGE_CAMERA --ei android.intent.extras.CAMERA_FACING 1 --ez android.intent.extra.USE_FRONT_CAMERA true > /dev/null; sleep 10; "$A" exec-out screencap -p > "$H/kamera-$1-$2-depan.png"; "$A" shell dumpsys media.camera | grep -E "Camera ID: |client" | head -4; }
-kamera emulated emulated
-echo "== rotasi"; rot() { "$A" shell "dumpsys window displays | grep -m1 -oE 'mCurrentRotation=[A-Z_0-9]*|rotation=[0-9]'; settings get system accelerometer_rotation; settings get system user_rotation" | tr -d '\r' | tr '\n' ' '; echo; }
-"$A" shell input keyevent 3; sleep 2; echo "awal $(rot)"; "$A" shell am start -a android.settings.SETTINGS >/dev/null; sleep 3
-for i in 1 2 3 4; do "$A" emu rotate; sleep 4; echo "putar $i: $(rot)"; done
-"$A" shell settings put system accelerometer_rotation 1; for i in 1 2 3 4; do "$A" emu rotate; sleep 4; echo "putar otomatis $i: $(rot)"; done
-echo "== lokasi"; L() { "$A" shell "dumpsys location | grep -iE 'last location=|last mock|^ *(gps|network|fused|passive) provider' | head -12"; }
-"$A" shell cmd location is-location-enabled; L; "$A" emu geo fix 106.8272 -6.1754 20 8; sleep 5; echo "setelah geo fix Jakarta"; L
-"$A" shell "am start -a android.intent.action.VIEW -d geo:0,0 >/dev/null"; sleep 15; "$A" exec-out screencap -p > "$H/peta.png"; L; "$A" emu geo fix 139.7006 35.6595 30 8; sleep 15; echo "setelah Tokyo"; L
-mati
-kamera webcam0 webcam0; mati; kamera emulated webcam0; mati
-grep -hiE "webcam|camera" "$H"/emulator-*.txt | sort | uniq -c | head -20; exit 0
+kamera none emulated; "$A" shell input keyevent 3
+SD=/usr/local/lib/android/sdk; BT=$(ls -d $SD/build-tools/3[4-9]* | sort -V | tail -1); PL=$(ls -d $SD/platforms/android-3[4-6] | sort -V | tail -1); W=/tmp/apk; mkdir -p $W/src/id/uji/lok $W/o
+cat > $W/src/id/uji/lok/A.java <<'X'
+package id.uji.lok;
+import android.app.Activity; import android.location.*; import android.os.*; import android.util.Log;
+public class A extends Activity {
+  public void onCreate(Bundle b) { super.onCreate(b); LocationManager m = getSystemService(LocationManager.class);
+    for (String p : new String[]{"gps", "fused", "network"}) try { m.requestLocationUpdates(p, 1000, 0f, l -> Log.i("LOKASI", p + " " + l.getLatitude() + "," + l.getLongitude() + " palsu=" + l.isMock() + " akurasi=" + l.getAccuracy()), Looper.getMainLooper()); } catch (Exception e) { Log.i("LOKASI", p + " " + e); } }
+}
+X
+echo '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="id.uji.lok"><uses-sdk android:minSdkVersion="31" android:targetSdkVersion="34"/><uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/><uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/><application android:label="Lok"><activity android:name=".A" android:exported="true"/></application></manifest>' > $W/AndroidManifest.xml
+javac -source 11 -target 11 -cp $PL/android.jar -d $W/o $W/src/id/uji/lok/A.java 2>&1 | grep -v warning; $BT/d8 --min-api 31 --lib $PL/android.jar --output $W $(find $W/o -name '*.class')
+$BT/aapt2 link -o $W/u.apk -I $PL/android.jar --manifest $W/AndroidManifest.xml && (cd $W && zip -q u.apk classes.dex) && $BT/zipalign -f 4 $W/u.apk $W/z.apk && keytool -genkeypair -keystore $W/k -storepass ujiuji -alias a -dname CN=uji -keyalg RSA 2>/dev/null && $BT/apksigner sign --ks $W/k --ks-pass pass:ujiuji $W/z.apk
+"$A" install -g $W/z.apk
+lok() { "$A" logcat -d -s LOKASI | grep LOKASI | sed 's/.*LOKASI *: //' | sort | uniq -c | tail -8; "$A" logcat -c; }
+"$A" logcat -c; "$A" shell am start -n id.uji.lok/.A >/dev/null; sleep 12; echo "== lokasi bawaan"; lok
+"$A" emu geo fix 106.8272 -6.1754 20 8; sleep 12; echo "== setelah sekali geo fix Jakarta"; lok; sleep 30; echo "== 30 detik kemudian"; lok
+"$A" shell am force-stop id.uji.lok; sleep 2; "$A" logcat -c; "$A" shell am start -n id.uji.lok/.A >/dev/null; sleep 10; echo "== aplikasi dibuka ulang"; lok
+"$A" emu geo fix 139.7006 35.6595 30 8; sleep 8; echo "== pindah ke Tokyo"; lok
+mati; exit 0
