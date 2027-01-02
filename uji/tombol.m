@@ -134,6 +134,18 @@ __attribute__((constructor)) static void mulai(void) {
             CGEventPost(kCGHIDEventTap, e); CFRelease(e);
           });
       }
+      if ([s hasPrefix:@"titik-"]) {  // titik-25-25: klik pada persen lebar dan tinggi layar Android, dihitung dari kiri atas
+        NSArray *b = [s componentsSeparatedByString:@"-"]; NSRect c = [w convertRectToScreen:w.contentView.frame];
+        CGPoint g = CGPointMake(NSMinX(c) + NSWidth(c) * [b[1] doubleValue] / 100, NSMaxY(NSScreen.screens.firstObject.frame) - (NSMaxY(c) - NSHeight(c) * [b[2] doubleValue] / 100));
+        NSPoint l = NSMakePoint(g.x, NSMaxY(NSScreen.screens.firstObject.frame) - g.y);
+        NSInteger no = [NSWindow windowNumberAtPoint:l belowWindowWithWindowNumber:0]; NSWindow *k = [NSApp windowWithWindowNumber:no];
+        fprintf(stderr, "UJI titik %s di %s jendela='%s' %s layar=%s isi=%s\n", s.UTF8String, NSStringFromPoint(l).UTF8String, k.title.UTF8String, k.className.UTF8String, NSStringFromRect(w.screen.visibleFrame).UTF8String, NSStringFromRect(c).UTF8String);
+        for (NSView *v in w.contentView.subviews) fprintf(stderr, "UJI   anak %s %s\n", v.className.UTF8String, NSStringFromRect(v.frame).UTF8String);
+        for (int i = 0; i < 3; i++)
+          dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)((0.1 + i * 0.12) * NSEC_PER_SEC)), dispatch_get_global_queue(0, 0), ^{
+            CGEventRef e = CGEventCreateMouseEvent(NULL, i == 0 ? kCGEventMouseMoved : i == 1 ? kCGEventLeftMouseDown : kCGEventLeftMouseUp, g, kCGMouseButtonLeft); CGEventPost(kCGHIDEventTap, e); CFRelease(e);
+          });
+      }
       if ([s isEqual:@"zoom"]) [w zoom:nil];
       if ([s isEqual:@"besar"]) [w setFrame:NSMakeRect(60, 100, 1440, 928) display:YES];
       dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ catat([@"setelah " stringByAppendingString:s]); });
